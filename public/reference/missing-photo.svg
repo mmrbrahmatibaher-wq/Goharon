@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000" viewBox="0 0 800 1000" role="img" aria-label="Sale photograph not yet supplied">
+  <rect width="800" height="1000" fill="#f4f1ec"/>
+  <rect x="40" y="40" width="720" height="920" fill="none" stroke="#c9b98f" stroke-width="2" stroke-dasharray="10 8"/>
+  <g fill="none" stroke="#8a7a52" stroke-width="6" stroke-linejoin="round">
+    <circle cx="400" cy="470" r="110"/>
+    <path d="M340 360 L400 300 L460 360 Z"/>
+  </g>
+  <text x="400" y="680" text-anchor="middle" font-family="Georgia, serif" font-size="40" fill="#2b2b2b">Photograph to come</text>
+  <text x="400" y="730" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="24" fill="#6b6b6b">The consignor has not yet supplied</text>
+  <text x="400" y="764" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="24" fill="#6b6b6b">a photograph of this lot.</text>
+</svg>

@@ -1,0 +1,50 @@
+{
+  "brand": "Goharon",
+  "domain": "https://ghoharon.grok.me",
+  "logo": {
+    "publicPath": "/goharon-logo.png",
+    "absoluteUrl": "https://ghoharon.grok.me/goharon-logo.png",
+    "localHandoff": "/workspace/ghoharon-email-design/assets/goharon-logo.png",
+    "canvaAssetId": "MAHaOGIA-SE",
+    "alt": "Goharon",
+    "recommendedEmailWidthPx": 180
+  },
+  "colors": {
+    "ivory": "#f7f4ee",
+    "paper": "#fffefb",
+    "ink": "#171714",
+    "inkSoft": "#2c2a26",
+    "muted": "#6f6a60",
+    "line": "#e4dccb",
+    "gold": "#b49a62",
+    "goldSoft": "#d7c79f",
+    "wine": "#5a252b",
+    "ctaBg": "#171714",
+    "ctaText": "#ffffff",
+    "note": "For AA text on ivory, prefer ink #171714. Gold #b49a62 is accent-only (rules/links), not body text on ivory."
+  },
+  "typography": {
+    "display": "Bodoni Moda, Cormorant Garamond, Georgia, Times New Roman, serif",
+    "sans": "Outfit, Helvetica, Segoe UI, Arial, sans-serif",
+    "emailSafeHeading": "'Bodoni Moda', Georgia, 'Times New Roman', serif",
+    "emailSafeBody": "Outfit, Helvetica, Arial, sans-serif"
+  },
+  "layout": {
+    "maxWidthPx": 600,
+    "outerPaddingPx": 32,
+    "cardPaddingPx": 40,
+    "mobileBreakpointPx": 620
+  },
+  "cta": {
+    "signIn": { "label": "Open your account", "hrefTemplate": "{origin}/account" },
+    "winner": { "label": "View auction results", "hrefTemplate": "{origin}/account" },
+    "adminDesk": { "label": "Open the house desk", "hrefTemplate": "{origin}/admin" }
+  },
+  "forbidden": [
+    "No Cartier or third-maison brand identity",
+    "No fabricated support email or social accounts",
+    "No authenticity claims in transactional copy",
+    "No PAN/card collection by email",
+    "No fake payment links; winner CTA is authenticated account/results on trusted domain only"
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "canvaAccount": "Mohammad mahdi Rahmati baher",
+  "canvaStatus": "ready",
+  "logoAssetId": "MAHaOGIA-SE",
+  "logoSource": "https://ghoharon.grok.me/goharon-logo.png",
+  "primaryEmailDesigns": [
+    {
+      "kind": "successful_sign_in",
+      "designId": "DAHaOClv6t0",
+      "title": "Goharon \u2014 Successful sign-in email",
+      "editUrl": "https://www.canva.com/d/CCMzojhMYpDdTXR",
+      "viewUrl": "https://www.canva.com/d/8Ff79tKIBcHivHc",
+      "designType": "email",
+      "pdfPreview": "previews/signin-email.pdf"
+    },
+    {
+      "kind": "auction_winner",
+      "designId": "DAHaOI70KCk",
+      "title": "Goharon \u2014 Auction winner email",
+      "editUrl": "https://www.canva.com/d/zV2RYEYWvHGfQBH",
+      "viewUrl": "https://www.canva.com/d/MEhIM6tHZlEfwHF",
+      "designType": "email",
+      "pdfPreview": "previews/winner-email.pdf"
+    }
+  ],
+  "secondaryDocComps": [
+    {
+      "kind": "successful_sign_in_doc",
+      "designId": "DAHaODBUxWY",
+      "shortEdit": "https://canva.link/x6aary9ss6e91cb",
+      "editUrl": "https://www.canva.com/d/6pZCS-N2YD7nDWj",
+      "viewUrl": "https://www.canva.com/d/rny-mmdv8X1I98S"
+    },
+    {
+      "kind": "auction_winner_doc",
+      "designId": "DAHaOBmgXyE",
+      "shortEdit": "https://canva.link/oryk1wb5brbtvdo",
+      "editUrl": "https://www.canva.com/d/mCTEBB-QkGzpUJe",
+      "viewUrl": "https://www.canva.com/d/NWwcQC7lqX4KsZ6"
+    }
+  ],
+  "delivery": "not_sent",
+  "latestFromOwner": [
+    { "kind": "welcome_sign_in", "url": "https://canva.link/ahm5xv1bobxtd3l" },
+    { "kind": "auction_winner", "url": "https://canva.link/vfklqpc0vkjiohq" }
+  ],
+  "handoffRoot": "/workspace/ghoharon-email-design"
+}

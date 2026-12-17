@@ -1,0 +1,15 @@
+node_modules/
+.output/
+.vercel/
+.tanstack/
+dist/
+.env
+.env.*
+!.env.example
+local.env
+mail-sink/
+*.log
+.grok/
+attachments/
+artifacts/
+screenshots/

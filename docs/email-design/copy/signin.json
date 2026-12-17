@@ -1,0 +1,47 @@
+{
+  "kind": "successful_sign_in",
+  "language": "en",
+  "subjects": {
+    "member": "Welcome back to Goharon — new sign-in recorded",
+    "admin": "Welcome back to the Goharon house desk — new administrator session"
+  },
+  "preheader": {
+    "member": "Welcome back to Goharon. A new sign-in was recorded on your account.",
+    "admin": "A new administrator session was opened on the house desk."
+  },
+  "placeholders": {
+    "FirstName": "example — replace with account given name",
+    "signedInAt": "example — ISO or localized login time when available from session",
+    "deviceSummary": "example — user-agent summary when available; omit the whole line if unknown"
+  },
+  "member": {
+    "heading": "Welcome back",
+    "greeting": "Hello {{FirstName}},",
+    "body": [
+      "You successfully signed in to your Goharon account.",
+      "Session details (include only fields actually available):",
+      "• Time: {{signedInAt}}",
+      "• Device: {{deviceSummary}}",
+      "If this was you, no action is needed.",
+      "If you did not sign in, secure your account from your authenticated account page."
+    ],
+    "cta": { "label": "Open your account", "href": "https://ghoharon.grok.me/account" },
+    "footerNote": "Sent because a new sign-in was recorded for this address."
+  },
+  "admin": {
+    "heading": "Welcome back to the house desk",
+    "greeting": "Hello {{FirstName}},",
+    "body": [
+      "A new administrator session was opened on your Goharon house desk account.",
+      "Session details (include only fields actually available):",
+      "• Time: {{signedInAt}}",
+      "• Device: {{deviceSummary}}",
+      "If this was you, no action is needed.",
+      "If this was unexpected, review active sessions from the desk."
+    ],
+    "cta": { "label": "Open the house desk", "href": "https://ghoharon.grok.me/admin" },
+    "footerNote": "Sent because a new administrator session was recorded for this address."
+  },
+  "plainTextMember": "Welcome back\n\nHello {{FirstName}},\n\nYou successfully signed in to your Goharon account.\n\nSession details (examples — omit unknown fields):\n• Time: 7 November 2026, 12:05 Asia/Tehran\n• Device: Chrome on macOS (example)\n\nIf this was you, no action is needed.\nIf you did not sign in, secure your account: https://ghoharon.grok.me/account\n\nGoharon · Fine Jewelry Auctions · https://ghoharon.grok.me",
+  "plainTextAdmin": "Welcome back to the house desk\n\nHello {{FirstName}},\n\nA new administrator session was opened on your Goharon house desk account.\n\nSession details (examples — omit unknown fields):\n• Time: 7 November 2026, 12:05 Asia/Tehran\n• Device: Chrome on macOS (example)\n\nIf this was unexpected, review active sessions: https://ghoharon.grok.me/admin\n\nGoharon · Fine Jewelry Auctions · https://ghoharon.grok.me"
+}

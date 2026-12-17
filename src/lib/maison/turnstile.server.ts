@@ -1,0 +1,20 @@
+/** Google reCAPTCHA v2. The secret stays on the server and is never sent to the browser. */
+const SECRET = process.env.RECAPTCHA_SECRET_KEY?.trim() ?? "";
+
+export async function verifyTurnstile(token: string | null, remoteIp: string | null): Promise<boolean> {
+  if (!SECRET || !token || token.length > 4096) return false;
+  const body = new URLSearchParams({ secret: SECRET, response: token });
+  const ip = (remoteIp ?? "").split(",")[0]?.trim();
+  if (ip) body.set("remoteip", ip);
+  try {
+    const res = await fetch("https://www.google.com/recaptcha/api/siteverify", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body,
+    });
+    const data = (await res.json()) as { success?: boolean };
+    return Boolean(data.success);
+  } catch {
+    return false;
+  }
+}

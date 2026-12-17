@@ -1,0 +1,33 @@
+{
+  "kind": "auction_winner",
+  "language": "en",
+  "subject": "You won {{lotLabel}}",
+  "subjectExample": "You won Lot 42 — Sapphire and diamond ring",
+  "preheader": "You won {{lotLabel}}. View the finalized result in your account.",
+  "preheaderExample": "You won Lot 42 — Sapphire and diamond ring (example). View the finalized result in your account.",
+  "placeholders": {
+    "FirstName": "example",
+    "lotLabel": "example — Lot 42 — Sapphire and diamond ring",
+    "hammerPrice": "example — USD 12,400",
+    "saleReference": "example — SALE-2026-0042"
+  },
+  "heading": "Congratulations",
+  "greeting": "Dear {{FirstName}},",
+  "body": [
+    "You are the confirmed winner of this finalized auction.",
+    "Lot: {{lotLabel}}",
+    "Hammer price: {{hammerPrice}}",
+    "Sale reference: {{saleReference}}",
+    "This result is unique and final for this sale.",
+    "View the sale record and next steps in your authenticated account.",
+    "We never ask for card numbers by email."
+  ],
+  "cta": { "label": "View auction results", "href": "https://ghoharon.grok.me/account" },
+  "footerNote": "Sent because you won this finalized lot.",
+  "doNotInclude": [
+    "No made-up fees",
+    "No payment request or pay URL in this design deliverable",
+    "No countdown threats beyond stating the result is final"
+  ],
+  "plainText": "Congratulations\n\nDear {{FirstName}},\n\nYou are the confirmed winner of this finalized auction.\n\nLot: Lot 42 — Sapphire and diamond ring (example)\nHammer price: USD 12,400 (example)\nSale reference: SALE-2026-0042 (example)\n\nThis result is unique and final for this sale.\nView auction results: https://ghoharon.grok.me/account\n\nWe never ask for card numbers by email.\n\nGoharon · Fine Jewelry Auctions · https://ghoharon.grok.me"
+}
