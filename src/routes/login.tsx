@@ -7,10 +7,14 @@ import { safeRedirect } from "@/lib/maison/search";
 import { useHouseProfile } from "@/lib/maison/use-profile";
 
 export const Route = createFileRoute("/login")({
-  validateSearch: (search: Record<string, unknown>) => ({
-    redirect: safeRedirect(search.redirect),
-    mode: search.mode === "up" ? ("up" as const) : ("in" as const),
-  }),
+  validateSearch: (search: Record<string, unknown>): { redirect: string; mode: "in" | "up"; phone?: "face" | "document" } => {
+    const phone = search.phone === "face" || search.phone === "document" ? search.phone : undefined;
+    return {
+      redirect: safeRedirect(search.redirect),
+      mode: search.mode === "up" ? "up" : "in",
+      ...(phone ? { phone } : {}),
+    };
+  },
   component: LoginPage,
 });
 
@@ -33,6 +37,7 @@ function LoginPage() {
         ) : null}
         <HouseAuthForm
           initialMode={search.mode}
+          initialPhone={search.phone ?? ""}
           redirectTo={search.redirect === "/login" ? "/" : search.redirect}
         />
       </div>

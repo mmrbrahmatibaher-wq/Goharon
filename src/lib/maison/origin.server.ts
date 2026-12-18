@@ -29,3 +29,40 @@ export function canonicalOrigin(): string {
 function isLoopback(host: string): boolean {
   return host === "localhost" || host === "127.0.0.1" || host === "[::1]";
 }
+
+function trustedSiteHost(host: string): boolean {
+  return (
+    isLoopback(host) ||
+    host === "grok.me" ||
+    host.endsWith(".grok.me") ||
+    host === "grok-sandbox.com" ||
+    host.endsWith(".grok-sandbox.com")
+  );
+}
+
+/** Origin of the page the visitor is using, when the host is one this house serves. */
+export function pageOrigin(request: Request): string | null {
+  const fromUrl = (() => {
+    try {
+      return new URL(request.url).host;
+    } catch {
+      return "";
+    }
+  })();
+  const forwarded = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim() ?? "";
+  const hostHeader = request.headers.get("host")?.trim() ?? "";
+  const proto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
+  const candidates = [forwarded, fromUrl, hostHeader];
+  const parsed: string[] = [];
+  for (const raw of candidates) {
+    const value = raw.trim().toLowerCase();
+    if (!/^[a-z0-9.-]+(?::\d{1,5})?$/.test(value)) continue;
+    const name = value.split(":")[0] ?? "";
+    if (!trustedSiteHost(name)) continue;
+    const loopback = isLoopback(name);
+    const https = proto === "https" || (!loopback && proto !== "http");
+    const port = loopback && value.includes(":") ? value.slice(value.lastIndexOf(":")) : "";
+    parsed.push(`${https ? "https" : "http"}://${name}${port}`);
+  }
+  return parsed.find((origin) => !isLoopback(new URL(origin).hostname)) ?? parsed[0] ?? null;
+}

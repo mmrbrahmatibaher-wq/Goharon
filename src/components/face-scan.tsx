@@ -71,7 +71,7 @@ function shotJpeg(video: HTMLVideoElement): string {
  * Three-pose face check. Human (on-device) measures one face, yaw, antispoof
  * and age. A scan is kept only when the pure rules in face-check accept it.
  */
-export function FaceScan() {
+export function FaceScan({ phoneToken = "" }: { phoneToken?: string }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const scratchRef = useRef<HTMLCanvasElement | null>(null);
   const [phase, setPhase] = useState<"boot" | "live" | "send" | "done" | "error">("boot");
@@ -107,8 +107,12 @@ export function FaceScan() {
         return;
       }
       if (!stream || !videoRef.current) {
+        if (!phoneToken) {
+          window.location.assign(housePath("/login?mode=up&phone=face"));
+          return;
+        }
         setPhase("error");
-        setError("This device has no camera, so the face check cannot run here. Use a phone or a computer with a camera.");
+        setError("This phone has no camera, so the face check cannot run here.");
         return;
       }
       videoRef.current.srcObject = stream;
@@ -220,11 +224,12 @@ export function FaceScan() {
   async function submit(next: { pose: Pose; jpeg: string; frame: FaceFrame }[]) {
     setError("");
     try {
-      const response = await fetch(housePath("/api/identity/face"), {
+      const response = await fetch(housePath(phoneToken ? "/api/identity/face-link" : "/api/identity/face"), {
         method: "POST",
         headers: { "content-type": "application/json" },
         credentials: "same-origin",
         body: JSON.stringify({
+          ...(phoneToken ? { token: phoneToken } : {}),
           frames: next.map((shot) => ({
             pose: shot.pose,
             jpeg: shot.jpeg,
@@ -243,6 +248,11 @@ export function FaceScan() {
         setShots([]);
         setStep(0);
         setError(body?.error || "The face check was not accepted.");
+        return;
+      }
+      if (phoneToken) {
+        setPhase("done");
+        setHint("The scans are saved. Return to the computer where you are creating the account.");
         return;
       }
       sessionStorage.setItem(FACE_KEY, JSON.stringify({ id: body.id, human: body.human, age: body.age, at: Date.now() }));
@@ -268,6 +278,10 @@ export function FaceScan() {
       <p className="mt-2 text-center text-[11px] leading-5 text-neutral-500">
         The score is measured on this device. The house still reviews the photographs before the account is opened.
       </p>
+      {phase === "done" && phoneToken ? (
+        <p className="mt-6 text-center text-sm leading-6">The scans are saved. Return to the computer where you are creating the account. They will appear on that page.</p>
+      ) : (
+      <>
       <div className="relative mt-6 overflow-hidden bg-black">
         <video ref={videoRef} autoPlay playsInline muted className="aspect-[3/4] w-full scale-x-[-1] object-cover" />
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
@@ -294,6 +308,8 @@ export function FaceScan() {
           Cancel
         </a>
       </div>
+      </>
+      )}
     </div>
   );
 }

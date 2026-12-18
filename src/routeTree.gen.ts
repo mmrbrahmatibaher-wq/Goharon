@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as AuctionsRouteImport } from './routes/auctions'
 import { Route as CaptureDocRouteImport } from './routes/capture-doc'
+import { Route as CaptureFaceRouteImport } from './routes/capture-face'
 import { Route as ForgotRouteImport } from './routes/forgot'
 import { Route as GuideRouteImport } from './routes/guide'
 import { Route as LoginRouteImport } from './routes/login'
@@ -42,6 +43,7 @@ import { Route as ApiCronMailRouteImport } from './routes/api/cron/mail'
 import { Route as ApiIdentityDocLinkRouteImport } from './routes/api/identity/doc-link'
 import { Route as ApiIdentityDocumentRouteImport } from './routes/api/identity/document'
 import { Route as ApiIdentityFaceRouteImport } from './routes/api/identity/face'
+import { Route as ApiIdentityFaceLinkRouteImport } from './routes/api/identity/face-link'
 import { Route as PayIdMMethodRouteImport } from './routes/pay/$id/m/$method'
 import { Route as MediaLegacyLotFieldIdxRouteImport } from './routes/media/legacy/$lot/$field/$idx'
 
@@ -63,6 +65,11 @@ const AuctionsRoute = AuctionsRouteImport.update({
 const CaptureDocRoute = CaptureDocRouteImport.update({
   id: '/capture-doc',
   path: '/capture-doc',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CaptureFaceRoute = CaptureFaceRouteImport.update({
+  id: '/capture-face',
+  path: '/capture-face',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ForgotRoute = ForgotRouteImport.update({
@@ -210,6 +217,11 @@ const ApiIdentityFaceRoute = ApiIdentityFaceRouteImport.update({
   path: '/api/identity/face',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiIdentityFaceLinkRoute = ApiIdentityFaceLinkRouteImport.update({
+  id: '/api/identity/face-link',
+  path: '/api/identity/face-link',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PayIdMMethodRoute = PayIdMMethodRouteImport.update({
   id: '/m/$method',
   path: '/m/$method',
@@ -226,6 +238,7 @@ export interface FileRoutesByFullPath {
   '/account': typeof AccountRoute
   '/auctions': typeof AuctionsRoute
   '/capture-doc': typeof CaptureDocRoute
+  '/capture-face': typeof CaptureFaceRoute
   '/forgot': typeof ForgotRoute
   '/guide': typeof GuideRoute
   '/login': typeof LoginRoute
@@ -255,6 +268,7 @@ export interface FileRoutesByFullPath {
   '/api/identity/doc-link': typeof ApiIdentityDocLinkRoute
   '/api/identity/document': typeof ApiIdentityDocumentRoute
   '/api/identity/face': typeof ApiIdentityFaceRoute
+  '/api/identity/face-link': typeof ApiIdentityFaceLinkRoute
   '/pay/$id/m/$method': typeof PayIdMMethodRoute
   '/media/legacy/$lot/$field/$idx': typeof MediaLegacyLotFieldIdxRoute
 }
@@ -263,6 +277,7 @@ export interface FileRoutesByTo {
   '/account': typeof AccountRoute
   '/auctions': typeof AuctionsRoute
   '/capture-doc': typeof CaptureDocRoute
+  '/capture-face': typeof CaptureFaceRoute
   '/forgot': typeof ForgotRoute
   '/guide': typeof GuideRoute
   '/login': typeof LoginRoute
@@ -292,6 +307,7 @@ export interface FileRoutesByTo {
   '/api/identity/doc-link': typeof ApiIdentityDocLinkRoute
   '/api/identity/document': typeof ApiIdentityDocumentRoute
   '/api/identity/face': typeof ApiIdentityFaceRoute
+  '/api/identity/face-link': typeof ApiIdentityFaceLinkRoute
   '/pay/$id/m/$method': typeof PayIdMMethodRoute
   '/media/legacy/$lot/$field/$idx': typeof MediaLegacyLotFieldIdxRoute
 }
@@ -301,6 +317,7 @@ export interface FileRoutesById {
   '/account': typeof AccountRoute
   '/auctions': typeof AuctionsRoute
   '/capture-doc': typeof CaptureDocRoute
+  '/capture-face': typeof CaptureFaceRoute
   '/forgot': typeof ForgotRoute
   '/guide': typeof GuideRoute
   '/login': typeof LoginRoute
@@ -330,6 +347,7 @@ export interface FileRoutesById {
   '/api/identity/doc-link': typeof ApiIdentityDocLinkRoute
   '/api/identity/document': typeof ApiIdentityDocumentRoute
   '/api/identity/face': typeof ApiIdentityFaceRoute
+  '/api/identity/face-link': typeof ApiIdentityFaceLinkRoute
   '/pay/$id/m/$method': typeof PayIdMMethodRoute
   '/media/legacy/$lot/$field/$idx': typeof MediaLegacyLotFieldIdxRoute
 }
@@ -340,6 +358,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/auctions'
     | '/capture-doc'
+    | '/capture-face'
     | '/forgot'
     | '/guide'
     | '/login'
@@ -369,6 +388,7 @@ export interface FileRouteTypes {
     | '/api/identity/doc-link'
     | '/api/identity/document'
     | '/api/identity/face'
+    | '/api/identity/face-link'
     | '/pay/$id/m/$method'
     | '/media/legacy/$lot/$field/$idx'
   fileRoutesByTo: FileRoutesByTo
@@ -377,6 +397,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/auctions'
     | '/capture-doc'
+    | '/capture-face'
     | '/forgot'
     | '/guide'
     | '/login'
@@ -406,6 +427,7 @@ export interface FileRouteTypes {
     | '/api/identity/doc-link'
     | '/api/identity/document'
     | '/api/identity/face'
+    | '/api/identity/face-link'
     | '/pay/$id/m/$method'
     | '/media/legacy/$lot/$field/$idx'
   id:
@@ -414,6 +436,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/auctions'
     | '/capture-doc'
+    | '/capture-face'
     | '/forgot'
     | '/guide'
     | '/login'
@@ -443,6 +466,7 @@ export interface FileRouteTypes {
     | '/api/identity/doc-link'
     | '/api/identity/document'
     | '/api/identity/face'
+    | '/api/identity/face-link'
     | '/pay/$id/m/$method'
     | '/media/legacy/$lot/$field/$idx'
   fileRoutesById: FileRoutesById
@@ -452,6 +476,7 @@ export interface RootRouteChildren {
   AccountRoute: typeof AccountRoute
   AuctionsRoute: typeof AuctionsRoute
   CaptureDocRoute: typeof CaptureDocRoute
+  CaptureFaceRoute: typeof CaptureFaceRoute
   ForgotRoute: typeof ForgotRoute
   GuideRoute: typeof GuideRoute
   LoginRoute: typeof LoginRoute
@@ -480,6 +505,7 @@ export interface RootRouteChildren {
   ApiIdentityDocLinkRoute: typeof ApiIdentityDocLinkRoute
   ApiIdentityDocumentRoute: typeof ApiIdentityDocumentRoute
   ApiIdentityFaceRoute: typeof ApiIdentityFaceRoute
+  ApiIdentityFaceLinkRoute: typeof ApiIdentityFaceLinkRoute
   MediaLegacyLotFieldIdxRoute: typeof MediaLegacyLotFieldIdxRoute
 }
 
@@ -511,6 +537,13 @@ declare module '@tanstack/react-router' {
       path: '/capture-doc'
       fullPath: '/capture-doc'
       preLoaderRoute: typeof CaptureDocRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/capture-face': {
+      id: '/capture-face'
+      path: '/capture-face'
+      fullPath: '/capture-face'
+      preLoaderRoute: typeof CaptureFaceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/forgot': {
@@ -716,6 +749,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiIdentityFaceRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/identity/face-link': {
+      id: '/api/identity/face-link'
+      path: '/api/identity/face-link'
+      fullPath: '/api/identity/face-link'
+      preLoaderRoute: typeof ApiIdentityFaceLinkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pay/$id/m/$method': {
       id: '/pay/$id/m/$method'
       path: '/m/$method'
@@ -760,6 +800,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountRoute: AccountRoute,
   AuctionsRoute: AuctionsRoute,
   CaptureDocRoute: CaptureDocRoute,
+  CaptureFaceRoute: CaptureFaceRoute,
   ForgotRoute: ForgotRoute,
   GuideRoute: GuideRoute,
   LoginRoute: LoginRoute,
@@ -788,6 +829,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiIdentityDocLinkRoute: ApiIdentityDocLinkRoute,
   ApiIdentityDocumentRoute: ApiIdentityDocumentRoute,
   ApiIdentityFaceRoute: ApiIdentityFaceRoute,
+  ApiIdentityFaceLinkRoute: ApiIdentityFaceLinkRoute,
   MediaLegacyLotFieldIdxRoute: MediaLegacyLotFieldIdxRoute,
 }
 export const routeTree = rootRouteImport
