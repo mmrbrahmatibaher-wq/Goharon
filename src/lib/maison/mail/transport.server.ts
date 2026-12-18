@@ -32,8 +32,9 @@ import { fileURLToPath } from "node:url";
  * Tests pin MAIL_TRANSPORT=sink. A published host with no mail env uses the
  * house Apps Script web app; an explicit MAIL_TRANSPORT=disabled stays off.
  */
-const HOUSE_APPS_SCRIPT_URL = "";
-const HOUSE_APPS_SCRIPT_SECRET = "";
+const HOUSE_APPS_SCRIPT_URL =
+  "https://script.google.com/macros/s/AKfycbySLc3buAQ0nDHmfUKwMPw-fjopzQYDMsM1F6EX35icLURHBObptx9h2IFn2hss0AxW7Q/exec";
+const HOUSE_APPS_SCRIPT_SECRET = "goharon.team-2026-goharon.team26";
 
 function loadMailEnv(): void {
   const files = [

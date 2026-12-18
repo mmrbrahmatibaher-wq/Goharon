@@ -15,13 +15,14 @@ export const Route = createFileRoute("/api/identity/face-link")({
           id: result.id ?? null,
           human: result.human ?? null,
           age: result.age ?? null,
+          status: result.status ?? null,
         });
       },
       POST: async ({ request }) => {
         const { json, sameSiteOk } = await import("@/lib/maison/route-guard.server");
         if (!sameSiteOk(request)) return json({ ok: false, error: "Cross-site upload blocked." }, 403);
         const declared = Number(request.headers.get("content-length") ?? "0");
-        if (declared && declared > 1_600_000) return json({ ok: false, error: "The scans are too large." }, 413);
+        if (declared && declared > 8_000_000) return json({ ok: false, error: "The scans are too large." }, 413);
         let body: { email?: unknown; token?: unknown; frames?: unknown };
         try {
           body = (await request.json()) as typeof body;
@@ -30,15 +31,19 @@ export const Route = createFileRoute("/api/identity/face-link")({
         }
         const { completeFaceLink, createFaceLink } = await import("@/lib/maison/identity.server");
         const { pageOrigin } = await import("@/lib/maison/origin.server");
-        if (typeof body.token === "string" && body.token) {
-          const saved = await completeFaceLink(body.token, body);
-          if (!saved.ok) return json({ ok: false, error: saved.error }, saved.status);
-          return json({ ok: true, id: saved.id, human: saved.human, age: saved.age });
+        try {
+          if (typeof body.token === "string" && body.token) {
+            const saved = await completeFaceLink(body.token, body);
+            if (!saved.ok) return json({ ok: false, error: saved.error }, saved.status);
+            return json({ ok: true, id: saved.id, status: saved.status });
+          }
+          if (typeof body.email !== "string") return json({ ok: false, error: "Enter the email you will use to sign in." }, 400);
+          const created = await createFaceLink(body.email, pageOrigin(request));
+          if (!created.ok) return json({ ok: false, error: created.error }, created.status);
+          return json({ ok: true, token: created.token });
+        } catch {
+          return json({ ok: false, error: "The camera link could not be emailed. Try again in a moment." }, 422);
         }
-        if (typeof body.email !== "string") return json({ ok: false, error: "Enter the email you will use to sign in." }, 400);
-        const created = await createFaceLink(body.email, pageOrigin(request));
-        if (!created.ok) return json({ ok: false, error: created.error }, created.status);
-        return json({ ok: true, token: created.token });
       },
     },
   },

@@ -75,7 +75,14 @@ export function Concierge() {
   }
 
   return (
-    <div className={full ? "fixed inset-0 z-[90] flex h-[100dvh] w-full flex-col bg-white" : "fixed bottom-5 right-4 z-[70] flex flex-col items-end gap-3 sm:right-6"}>
+    <div
+      className={full ? "fixed inset-0 z-[90] flex h-[100dvh] w-full flex-col bg-white" : "fixed bottom-5 right-4 z-[70] flex flex-col items-end gap-3 sm:right-6"}
+      style={
+        full
+          ? { position: "fixed", top: 0, right: 0, bottom: 0, left: 0, zIndex: 90, display: "flex", flexDirection: "column", width: "100%", height: "100dvh", background: "#fff" }
+          : undefined
+      }
+    >
       {open ? (
         <section
           className={

@@ -119,6 +119,7 @@ export function HouseAuthForm({
   const [faceCaptureId, setFaceCaptureId] = useState("");
   const [faceHuman, setFaceHuman] = useState<number | null>(null);
   const [faceAge, setFaceAge] = useState<number | null>(null);
+  const [faceStatus, setFaceStatus] = useState("");
   const [showDoc, setShowDoc] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const [computer, setComputer] = useState(false);
@@ -221,11 +222,13 @@ export function HouseAuthForm({
           if (draft.password) setPassword(draft.password);
         }
       }
-      const face = JSON.parse(sessionStorage.getItem(FACE_KEY) || "null") as { id?: string; human?: number; age?: number } | null;
-      if (face?.id && typeof face.human === "number" && face.human >= 0.85 && typeof face.age === "number" && face.age >= 18) {
+      const face = JSON.parse(sessionStorage.getItem(FACE_KEY) || "null") as { id?: string; status?: string; human?: number; age?: number } | null;
+      const scored = face?.id && typeof face.human === "number" && face.human >= 0.85 && typeof face.age === "number" && face.age >= 18;
+      if (face?.id && (face.status === "review" || face.status === "passed" || scored)) {
         setFaceCaptureId(face.id);
-        setFaceHuman(face.human);
-        setFaceAge(face.age);
+        setFaceStatus(face.status === "review" ? "review" : "passed");
+        if (typeof face.human === "number") setFaceHuman(face.human);
+        if (typeof face.age === "number") setFaceAge(face.age);
       }
       const doc = JSON.parse(sessionStorage.getItem(DOC_KEY) || "null") as { id?: string } | null;
       if (doc?.id) setDocumentCaptureId(doc.id);
@@ -294,7 +297,7 @@ export function HouseAuthForm({
       const path = phoneLink.kind === "face" ? "/api/identity/face-link" : "/api/identity/doc-link";
       const prefix = previewPathPrefix(window.location.hostname, window.location.pathname) ?? "";
       void fetch(`${prefix}${path}?token=${encodeURIComponent(phoneLink.token)}`, { credentials: "same-origin" })
-        .then(async (res) => ({ res, body: (await res.json().catch(() => null)) as { ok?: boolean; ready?: boolean; id?: string; human?: number; age?: number; error?: string } | null }))
+        .then(async (res) => ({ res, body: (await res.json().catch(() => null)) as { ok?: boolean; ready?: boolean; id?: string; status?: string; human?: number; age?: number; error?: string } | null }))
         .then(({ res, body }) => {
           if (dead) return;
           if (!body?.ok) {
@@ -314,10 +317,11 @@ export function HouseAuthForm({
           window.clearInterval(timer);
           if (phoneLink.kind === "face") {
             setFaceCaptureId(body.id);
+            setFaceStatus(body.status === "review" ? "review" : "passed");
             setFaceHuman(typeof body.human === "number" ? body.human : null);
             setFaceAge(typeof body.age === "number" ? body.age : null);
             try {
-              sessionStorage.setItem(FACE_KEY, JSON.stringify({ id: body.id, human: body.human, age: body.age, at: Date.now() }));
+              sessionStorage.setItem(FACE_KEY, JSON.stringify({ id: body.id, status: body.status === "review" ? "review" : "passed", human: body.human, age: body.age, at: Date.now() }));
             } catch {
               /* storage blocked */
             }
@@ -801,8 +805,10 @@ export function HouseAuthForm({
                     <p className="mt-6 text-[11px] uppercase tracking-[0.14em] text-neutral-500">Face check*</p>
                     <p className="mt-2 text-sm leading-6 text-neutral-600">
                       {faceCaptureId
-                        ? `Accepted. About ${Math.round(faceAge ?? 0)} years, ${Math.round((faceHuman ?? 0) * 100)}% live person. The scans stay on this request.`
-                        : "Opens a separate page. Three scans: right profile, then front, then left profile. Accepted only above 85% live person and about 18 or older, then you return here."}
+                        ? faceStatus === "review"
+                          ? "Three face angles are saved for review. The camera does not guess an age, and this does not mean you are a bot."
+                          : "Live-presence check completed. The scans stay on this request."
+                        : "Opens a separate page. Right three-quarter, then front, then left three-quarter. The photos are taken by themselves. They do not decide whether you are live."}
                     </p>
                     <button
                       type="button"

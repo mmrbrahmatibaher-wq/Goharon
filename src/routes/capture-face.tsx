@@ -41,7 +41,7 @@ function CaptureFacePage() {
 
   return (
     <Shell>
-      <div className="mx-auto max-w-xl px-4 py-10">
+      <div className={ready && !done && !error ? "" : "mx-auto max-w-xl px-4 py-10"}>
         {done ? (
           <p className="text-center text-sm leading-6">The face scans are saved. Return to the computer where you are creating the account.</p>
         ) : error ? (

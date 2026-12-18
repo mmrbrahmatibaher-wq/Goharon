@@ -1,14 +1,22 @@
 /**
- * Pure face-check rules. The browser model measures yaw, antispoof and age.
- * This module decides whether those three scans are a live adult. It does not
- * invent a score and it is not a government identity check.
+ * Pure face-check rules. The browser measures yaw from the face outline,
+ * a live-person score, and age from the age network on the straight-on face.
+ * This module decides whether those three scans are a live adult.
+ * It does not invent a score and it is not a government identity check.
  */
 export const HUMAN_MIN = 0.85;
 export const AGE_MIN = 18;
 export const MOTION_MIN = 0.012;
+/** Straight at the camera, in degrees. */
+export const FRONT_YAW = 12;
+/** A real profile, not a slight turn. Degrees. */
+export const PROFILE_YAW = 40;
 
 export type Pose = "right" | "front" | "left";
 export const POSE_ORDER: readonly Pose[] = ["right", "front", "left"];
+
+export const HEAD_TURN = ["right", "threeRight", "front", "threeLeft", "left"] as const;
+export type HeadView = (typeof HEAD_TURN)[number];
 
 export type FaceFrame = {
   pose: Pose;
@@ -28,22 +36,54 @@ export function yawDegrees(yaw: number): number {
   return Math.abs(yaw) > 3.2 ? yaw : (yaw * 180) / Math.PI;
 }
 
+/**
+ * Yaw from the nose sitting between the two sides of the face.
+ * Index 1 is the nose tip, 234 the subject's right side, 454 the left side.
+ * Positive means the subject turned to their left. Degrees.
+ */
+export function yawFromLandmarks(points: readonly { x: number; y: number }[]): number {
+  const nose = points[1];
+  const rightSide = points[234];
+  const leftSide = points[454];
+  if (!nose || !rightSide || !leftSide) return Number.NaN;
+  const span = leftSide.x - rightSide.x;
+  if (!Number.isFinite(span) || Math.abs(span) < 1e-4) return Number.NaN;
+  const frac = (nose.x - rightSide.x) / span;
+  if (!Number.isFinite(frac)) return Number.NaN;
+  return Math.max(-90, Math.min(90, (frac - 0.5) * 160));
+}
+
 export function poseMatches(pose: Pose, yaw: number): boolean {
   const deg = yawDegrees(yaw);
   if (!Number.isFinite(deg)) return false;
-  if (pose === "front") return Math.abs(deg) <= 14;
-  if (pose === "right") return deg <= -20;
-  return deg >= 20;
+  if (pose === "front") return Math.abs(deg) <= FRONT_YAW;
+  if (pose === "right") return deg <= -PROFILE_YAW;
+  return deg >= PROFILE_YAW;
+}
+
+/** Icon views from one scan to the next: profile, three-quarter, then front, and back out. */
+export function poseBridge(from: Pose, to: Pose): HeadView[] {
+  const index = (pose: Pose) => (pose === "right" ? 0 : pose === "front" ? 2 : 4);
+  const start = index(from);
+  const end = index(to);
+  if (start === end) return [HEAD_TURN[start]];
+  const step = start < end ? 1 : -1;
+  const views: HeadView[] = [];
+  for (let i = start; i !== end; i += step) views.push(HEAD_TURN[i]);
+  views.push(HEAD_TURN[end]);
+  return views;
 }
 
 export function frameAccepted(frame: FaceFrame): string | null {
   if (frame.faces !== 1) return "Look at the camera alone. One face only.";
   if (!Number.isFinite(frame.real) || frame.real > 1) return "The face could not be scored. Try again in even light.";
-  if (!Number.isFinite(frame.age) || frame.age < 1 || frame.age > 100) return "The age could not be read from this face.";
   if (frame.motion < MOTION_MIN) return "Move slightly, then hold. A still photo is not accepted.";
   if (!poseMatches(frame.pose, frame.yaw)) return "Turn your head to the mark.";
   if (frame.real < HUMAN_MIN) return "This does not look like a live person. Remove any mask or photo.";
-  if (frame.age < AGE_MIN) return "The face does not look 18 or older.";
+  if (frame.pose === "front") {
+    if (!Number.isFinite(frame.age) || frame.age < 1 || frame.age > 80) return "The age could not be read from this face.";
+    if (frame.age < AGE_MIN) return "The face does not look 18 or older.";
+  }
   return null;
 }
 
@@ -53,20 +93,40 @@ export function poseHint(frame: FaceFrame): { ready: boolean; message: string } 
   const deg = yawDegrees(frame.yaw);
   if (!poseMatches(frame.pose, frame.yaw)) {
     if (frame.pose === "front") return { ready: false, message: "Look straight at the camera." };
-    if (frame.pose === "right") {
-      return {
-        ready: false,
-        message: Number.isFinite(deg) && deg > 8 ? "Turn the other way — to your right." : "Turn a little more to your right.",
-      };
+    const toward = frame.pose === "right" ? "right" : "left";
+    const wrongWay = frame.pose === "right" ? Number.isFinite(deg) && deg > 8 : Number.isFinite(deg) && deg < -8;
+    if (wrongWay) return { ready: false, message: `Turn the other way — to your ${toward}.` };
+    if (Number.isFinite(deg) && Math.abs(deg) >= 18) {
+      return { ready: false, message: `A little further to your ${toward}, until your ear faces the camera.` };
     }
-    return {
-      ready: false,
-      message: Number.isFinite(deg) && deg < -8 ? "Turn the other way — to your left." : "Turn a little more to your left.",
-    };
+    return { ready: false, message: `Turn your head to your ${toward}.` };
   }
   const reason = frameAccepted(frame);
-  if (!reason) return { ready: true, message: "Hold still. This pose is accepted." };
+  if (!reason) return { ready: true, message: "Hold still." };
   return { ready: false, message: reason };
+}
+
+/** Expected age. Class 0 weighs 0.25 and classes 1–80 weigh their year. */
+export function ageFromProbabilities(probabilities: ArrayLike<number>): { age: number; mass: number } | null {
+  if (probabilities.length !== 81) return null;
+  let expectation = 0;
+  for (let i = 0; i < 81; i += 1) {
+    const p = Number(probabilities[i]);
+    if (!Number.isFinite(p) || p < 0) return null;
+    expectation += (i === 0 ? 0.25 : i) * p;
+  }
+  if (!Number.isFinite(expectation) || expectation < 0.5 || expectation > 80) return null;
+  const center = Math.round(expectation);
+  let mass = 0;
+  for (let i = Math.max(0, center - 3); i <= Math.min(80, center + 3); i += 1) mass += Number(probabilities[i]);
+  if (mass < 0.4) return null;
+  return { age: Math.round(expectation * 10) / 10, mass };
+}
+
+/** Glasses: the eye line is darker than the brow and has a hard frame edge. */
+export function glassesLikely(sample: { eye: number; brow: number; edge: number }): boolean {
+  if (!(sample.brow > 12) || !Number.isFinite(sample.eye) || !Number.isFinite(sample.edge)) return false;
+  return sample.eye < sample.brow * 0.72 && sample.edge > 26;
 }
 
 export function trioAccepted(frames: FaceFrame[]): { ok: true; human: number; age: number } | { ok: false; error: string } {
@@ -77,12 +137,60 @@ export function trioAccepted(frames: FaceFrame[]): { ok: true; human: number; ag
     const reason = frameAccepted(frame);
     if (reason) return { ok: false, error: reason };
   }
-  const ages = frames.map((frame) => frame.age);
-  if (Math.max(...ages) - Math.min(...ages) > 12) {
+  const front = frames.find((frame) => frame.pose === "front") ?? frames[1];
+  if (!Number.isFinite(front.age)) return { ok: false, error: "The age could not be read from the straight-on face." };
+  const others = frames.filter((frame) => frame.pose !== "front" && Number.isFinite(frame.age));
+  if (others.some((frame) => Math.abs(frame.age - front.age) > 16)) {
     return { ok: false, error: "The three scans do not look like the same age. Try again in even light." };
   }
   const human = Math.min(...frames.map((frame) => frame.real));
-  const age = ages.reduce((sum, value) => sum + value, 0) / ages.length;
+  const age = front.age;
   if (human < HUMAN_MIN || age < AGE_MIN) return { ok: false, error: "The face check was not accepted." };
   return { ok: true, human: Math.round(human * 1000) / 1000, age: Math.round(age * 10) / 10 };
+}
+
+/** Three still angles. Nose yaw is a pose guide, not a live-person or age score. */
+export const RIGHT_YAW_SIGN = -1;
+export const YAW_TARGET = 0.19;
+export const YAW_MAX = 0.62;
+export const FRONT_MAX = 0.105;
+
+export type FacePoint = { x: number; y: number };
+
+/** Normalized nose shift across the face. Same formula as the camera guide. */
+export function noseYaw(landmarks: readonly FacePoint[]): number | null {
+  const nose = landmarks[1];
+  const eyeA = landmarks[33];
+  const eyeB = landmarks[263];
+  const cheekA = landmarks[234];
+  const cheekB = landmarks[454];
+  if (!nose || !eyeA || !eyeB || !cheekA || !cheekB) return null;
+  const eyeMid = (eyeA.x + eyeB.x) / 2;
+  const faceWidth = Math.max(0.001, Math.abs(cheekB.x - cheekA.x));
+  return (nose.x - eyeMid) / faceWidth;
+}
+
+export function signedPoseYaw(landmarks: readonly FacePoint[]): number | null {
+  const raw = noseYaw(landmarks);
+  return raw == null ? null : raw * RIGHT_YAW_SIGN;
+}
+
+export function poseAligned(step: Pose, yaw: number): boolean {
+  if (!Number.isFinite(yaw)) return false;
+  if (step === "front") return Math.abs(yaw) < FRONT_MAX;
+  if (step === "right") return yaw > YAW_TARGET && yaw < YAW_MAX;
+  return yaw < -YAW_TARGET && yaw > -YAW_MAX;
+}
+
+export function anglesConsistent(yaws: { right: number; front: number; left: number }): string | null {
+  if (![yaws.right, yaws.front, yaws.left].every((value) => Number.isFinite(value))) {
+    return "Could not validate the head angle. Please retry.";
+  }
+  if (yaws.right * yaws.left >= 0) {
+    return "The two side images appear to show the same direction. Please retake the side scans.";
+  }
+  if (!poseAligned("front", yaws.front)) return "The front image is not facing the camera. Please retake it.";
+  if (!poseAligned("right", yaws.right)) return "The right-side image needs a clearer three-quarter angle. Please retry.";
+  if (!poseAligned("left", yaws.left)) return "The left-side image needs a clearer three-quarter angle. Please retry.";
+  return null;
 }

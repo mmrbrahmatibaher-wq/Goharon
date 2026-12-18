@@ -42,14 +42,15 @@ export function Shell({ children }: { children: ReactNode }) {
   useEffect(() => {
     void noteVisit({ data: { category: "site", visitor: visitorKey() } }).catch(() => undefined);
   }, []);
+  const facePage = /\/(verify-face|capture-face)$/.test(path);
   const page =
     theme === "noir" ? "bg-[#141414] text-[#f7f4ee]" : theme === "festal" ? "bg-[#f4ead8] text-ink" : "bg-white text-ink";
   return (
     <div className={`min-h-screen ${page}`}>
       <Header />
-      <main className={home ? "" : "pt-14 sm:pt-28 xl:pt-36"}>{children}</main>
-      <Footer />
-      <Concierge />
+      <main className={home ? "" : facePage ? "pt-14" : "pt-14 sm:pt-28 xl:pt-36"}>{children}</main>
+      {facePage ? null : <Footer />}
+      {facePage ? null : <Concierge />}
       {theme === "christmas" ? <Snow /> : null}
     </div>
   );

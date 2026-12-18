@@ -1,9 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { frameAccepted, poseMatches, trioAccepted, yawDegrees, type FaceFrame } from "@/lib/maison/face-check";
+import {
+  ageFromProbabilities,
+  anglesConsistent,
+  noseYaw,
+  poseAligned,
+  frameAccepted,
+  glassesLikely,
+  poseBridge,
+  poseMatches,
+  trioAccepted,
+  yawDegrees,
+  yawFromLandmarks,
+  type FaceFrame,
+} from "@/lib/maison/face-check";
 import { laplacianVariance } from "@/lib/maison/document-scan";
 
 function frame(over: Partial<FaceFrame> = {}): FaceFrame {
   return { pose: "front", yaw: 0, real: 0.91, age: 34, faces: 1, motion: 0.04, ...over };
+}
+
+function outline(noseX: number): { x: number; y: number }[] {
+  const points = Array.from({ length: 468 }, () => ({ x: 0.5, y: 0.5 }));
+  points[1] = { x: noseX, y: 0.55 };
+  points[234] = { x: 0.2, y: 0.5 };
+  points[454] = { x: 0.8, y: 0.5 };
+  return points;
 }
 
 describe("face check", () => {
@@ -12,29 +33,77 @@ describe("face check", () => {
     expect(yawDegrees(-28)).toBe(-28);
   });
 
-  it("accepts a right, front, then left adult and rejects a mask, a child, and a still photo", () => {
-    expect(poseMatches("right", -0.5)).toBe(true);
-    expect(poseMatches("left", 0.5)).toBe(true);
+  it("accepts a full profile and rejects a slight turn", () => {
+    expect(poseMatches("right", -0.8)).toBe(true);
+    expect(poseMatches("left", 0.8)).toBe(true);
     expect(poseMatches("front", 0.1)).toBe(true);
+    expect(poseMatches("right", -0.4)).toBe(false);
+    expect(poseMatches("front", 0.4)).toBe(false);
+    expect(yawFromLandmarks(outline(0.5))).toBeCloseTo(0, 5);
+    expect(poseMatches("left", yawFromLandmarks(outline(0.75)))).toBe(true);
+    expect(poseMatches("right", yawFromLandmarks(outline(0.25)))).toBe(true);
+  });
+
+  it("walks the icon through the three-quarter view", () => {
+    expect(poseBridge("right", "front")).toEqual(["right", "threeRight", "front"]);
+    expect(poseBridge("front", "left")).toEqual(["front", "threeLeft", "left"]);
+  });
+
+  it("accepts a right, front, then left adult and rejects a mask, a child, and a still photo", () => {
     const ok = trioAccepted([
-      frame({ pose: "right", yaw: -0.6 }),
-      frame({ pose: "front", yaw: 0.05 }),
-      frame({ pose: "left", yaw: 0.6 }),
+      frame({ pose: "right", yaw: -50, age: Number.NaN }),
+      frame({ pose: "front", yaw: 0.05, age: 34 }),
+      frame({ pose: "left", yaw: 50, age: Number.NaN }),
     ]);
     expect(ok.ok).toBe(true);
+    if (ok.ok) expect(ok.age).toBe(34);
     expect(frameAccepted(frame({ real: 0.4 }))).toMatch(/live person/);
     expect(frameAccepted(frame({ age: 16 }))).toMatch(/18/);
     expect(frameAccepted(frame({ motion: 0 }))).toMatch(/still photo/);
-    expect(trioAccepted([frame({ pose: "right", yaw: -0.6 }), frame(), frame({ pose: "left", yaw: 0.6 })]).ok).toBe(true);
+    expect(frameAccepted(frame({ pose: "right", yaw: -50, age: Number.NaN }))).toBeNull();
   });
 
   it("rejects three scans whose ages do not belong together", () => {
     const bad = trioAccepted([
-      frame({ pose: "right", yaw: -0.6, age: 22 }),
+      frame({ pose: "right", yaw: -50, age: 22 }),
       frame({ pose: "front", yaw: 0, age: 40 }),
-      frame({ pose: "left", yaw: 0.6, age: 23 }),
+      frame({ pose: "left", yaw: 50, age: 23 }),
     ]);
     expect(bad.ok).toBe(false);
+  });
+
+  it("reads age from a peaked distribution and refuses a flat one", () => {
+    const peaked = new Float32Array(81);
+    peaked[23] = 1;
+    expect(ageFromProbabilities(peaked)?.age).toBe(23);
+    expect(ageFromProbabilities(new Float32Array(81).fill(1 / 81))).toBeNull();
+  });
+
+  it("accepts a three-quarter nose yaw and rejects a full turn, the front, or the same direction", () => {
+    expect(poseAligned("right", 0.3)).toBe(true);
+    expect(poseAligned("left", -0.4)).toBe(true);
+    expect(poseAligned("front", 0.04)).toBe(true);
+    expect(poseAligned("right", 0.9)).toBe(false);
+    expect(anglesConsistent({ right: 0.3, front: 0.02, left: -0.4 })).toBeNull();
+    expect(anglesConsistent({ right: 0.9, front: 0, left: -0.3 })).toMatch(/three-quarter/);
+    expect(anglesConsistent({ right: 0.3, front: 0, left: 0.3 })).toMatch(/same direction/);
+    expect(anglesConsistent({ right: 0.3, front: 0.2, left: -0.3 })).toMatch(/front/);
+  });
+
+  it("reads nose yaw from the eye line and flips the camera sign", () => {
+    const marks = Array.from({ length: 468 }, () => ({ x: 0.5, y: 0.5 }));
+    marks[33] = { x: 0.4, y: 0.4 };
+    marks[263] = { x: 0.6, y: 0.4 };
+    marks[234] = { x: 0.2, y: 0.5 };
+    marks[454] = { x: 0.8, y: 0.5 };
+    marks[1] = { x: 0.62, y: 0.55 };
+    expect(noseYaw(marks)).toBeCloseTo(0.2, 5);
+    expect(poseAligned("right", -0.2 * -1)).toBe(true);
+  });
+  it("flags a dark edged eye line as glasses and leaves a bare face", () => {
+    expect(glassesLikely({ eye: 40, brow: 140, edge: 30 })).toBe(true);
+    expect(glassesLikely({ eye: 120, brow: 140, edge: 30 })).toBe(false);
+    expect(glassesLikely({ eye: 40, brow: 140, edge: 8 })).toBe(false);
   });
 });
 

@@ -9,9 +9,7 @@ export const Route = createFileRoute("/verify-face")({
 function VerifyFacePage() {
   return (
     <Shell>
-      <div className="mx-auto max-w-3xl px-4 py-12">
-        <FaceScan />
-      </div>
+      <FaceScan />
     </Shell>
   );
 }

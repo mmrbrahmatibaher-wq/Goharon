@@ -52,7 +52,7 @@ function securityHeadersPlugin(): Plugin {
           k === "content-security-policy"
             ? v.replace(
                 /connect-src [^;]*/,
-                "connect-src 'self' https://challenges.cloudflare.com https://www.google.com https://www.gstatic.com https://cdn.jsdelivr.net ws: wss:",
+                "connect-src 'self' https://challenges.cloudflare.com https://www.google.com https://www.gstatic.com https://cdn.jsdelivr.net https://storage.googleapis.com ws: wss:",
               )
             : v,
         );
