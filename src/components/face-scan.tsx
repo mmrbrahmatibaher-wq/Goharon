@@ -15,10 +15,10 @@ type ScanResult = { faceLandmarks?: Landmark[][] };
 type Landmarker = { detectForVideo: (video: HTMLVideoElement, timestamp: number) => ScanResult; close?: () => void };
 type Shot = { step: Pose; jpeg: string; yaw: number };
 
-const COPY: Record<Pose, { en: string; fa: string; label: string }> = {
-  right: { fa: "سرتان را به سمت راست بچرخانید", en: "Turn your head to your right", label: "Right three-quarter" },
-  front: { fa: "مستقیم به دوربین نگاه کنید", en: "Look straight at the camera", label: "Front" },
-  left: { fa: "سرتان را به سمت چپ بچرخانید", en: "Turn your head to your left", label: "Left three-quarter" },
+const COPY: Record<Pose, { text: string; label: string }> = {
+  right: { text: "Turn your head to your right", label: "Right three-quarter" },
+  front: { text: "Look straight at the camera", label: "Front" },
+  left: { text: "Turn your head to your left", label: "Left three-quarter" },
 };
 
 function housePath(path: string): string {
@@ -97,9 +97,9 @@ export function FaceScan({ phoneToken = "" }: { phoneToken?: string }) {
     if (!voiceRef.current || typeof window === "undefined" || !window.speechSynthesis) return;
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = "fa-IR";
+    utter.lang = "en-US";
     utter.rate = 0.92;
-    const match = window.speechSynthesis.getVoices().find((item) => item.lang.toLowerCase().startsWith("fa"));
+    const match = window.speechSynthesis.getVoices().find((item) => item.lang.toLowerCase().startsWith("en"));
     if (match) utter.voice = match;
     window.speechSynthesis.speak(utter);
   }, []);
@@ -117,7 +117,7 @@ export function FaceScan({ phoneToken = "" }: { phoneToken?: string }) {
   const upload = useCallback(
     async (shots: Shot[]) => {
       setPhase("saving");
-      setMessage("سه تصویر ثبت شد. در حال ارسال امن…");
+      setMessage("Three images captured. Uploading securely…");
       const frames = shots.map((shot) => ({ pose: shot.step, jpeg: shot.jpeg, yaw: shot.yaw, faces: 1 }));
       const response = await fetch(housePath(phoneToken ? "/api/identity/face-link" : "/api/identity/face"), {
         method: "POST",
@@ -126,7 +126,7 @@ export function FaceScan({ phoneToken = "" }: { phoneToken?: string }) {
         body: JSON.stringify(phoneToken ? { token: phoneToken, frames } : { frames }),
       });
       const body = (await response.json().catch(() => null)) as { ok?: boolean; id?: string; status?: string; error?: string } | null;
-      if (!response.ok || !body?.ok || !body.id) throw new Error(body?.error || "ارسال تصاویر انجام نشد. دوباره تلاش کنید.");
+      if (!response.ok || !body?.ok || !body.id) throw new Error(body?.error || "Could not upload the images. Please try again.");
       if (!phoneToken) {
         try {
           sessionStorage.setItem(FACE_KEY, JSON.stringify({ id: body.id, status: body.status || "review", at: Date.now() }));
@@ -181,15 +181,14 @@ export function FaceScan({ phoneToken = "" }: { phoneToken?: string }) {
               const next = stepRef.current + 1;
               stepRef.current = next;
               setStepIndex(next);
-              const note = current === "right" ? "زاویهٔ راست ثبت شد؛ حالا روبه‌رو." : "زاویهٔ روبه‌رو ثبت شد؛ حالا سمت چپ.";
-              setMessage(note);
-              speak(COPY[POSE_ORDER[next]].fa);
+              setMessage(COPY[POSE_ORDER[next]].text);
+              speak(COPY[POSE_ORDER[next]].text);
               busyRef.current = false;
             } else {
-              setMessage("هر سه زاویه ثبت شدند. در حال آماده‌سازی…");
+              setMessage("Three images captured. Uploading securely…");
               void upload(all).catch((caught) => {
                 stopCamera();
-                setError(caught instanceof Error ? caught.message : "ارسال تصاویر انجام نشد. دوباره تلاش کنید.");
+                setError(caught instanceof Error ? caught.message : "Could not upload the images. Please try again.");
                 setPhase("error");
               });
             }
@@ -263,16 +262,16 @@ export function FaceScan({ phoneToken = "" }: { phoneToken?: string }) {
         }
         landmarkerRef.current = marker;
         setPhase("align");
-        setMessage(COPY.right.fa);
-        speak(COPY.right.fa);
+        setMessage(COPY.right.text);
+        speak(COPY.right.text);
         rafRef.current = requestAnimationFrame((t) => loopRef.current(t));
       } catch (caught) {
         if (cancelled) return;
         const name = caught instanceof DOMException ? caught.name : caught instanceof Error ? caught.message : "";
         setError(
           name === "NotAllowedError"
-            ? "برای اسکن، اجازهٔ دسترسی دوربین را فعال کنید."
-            : "دوربین یا مدل تشخیص چهره در دسترس نیست. از گوشی دارای دوربین استفاده کنید.",
+            ? "Please allow camera access to continue."
+            : "The camera or face detection model is unavailable. Please use a device with a camera.",
         );
         setPhase("error");
       }
@@ -321,21 +320,20 @@ export function FaceScan({ phoneToken = "" }: { phoneToken?: string }) {
         {phase === "align" ? (
           <div className="gh-overlay-guide">
             <HeadGuide step={step} />
-            <strong>{COPY[step].fa}</strong>
-            <small>{COPY[step].en}</small>
+            <strong>{COPY[step].text}</strong>
           </div>
         ) : null}
         {lowLight && phase === "align" ? (
           <div className="gh-warning">
             <div className="gh-pulse-icon">💡</div>
-            <b>به مکان روشن‌تری بروید</b>
-            <span>نور محیط برای اسکن کافی نیست.</span>
+            <b>Move to a brighter location</b>
+            <span>There is not enough light for scanning.</span>
           </div>
         ) : null}
         {phase === "loading" || phase === "saving" ? (
           <div className="gh-loading">
             <div className="gh-spinner" />
-            <b>{phase === "loading" ? "Preparing camera…" : "در حال آماده‌سازی…"}</b>
+            <b>{phase === "loading" ? "Preparing camera…" : "Preparing…"}</b>
           </div>
         ) : null}
       </section>
@@ -346,13 +344,17 @@ export function FaceScan({ phoneToken = "" }: { phoneToken?: string }) {
               {stepIndex + 1} of 3 — {COPY[step].label}
             </div>
             <p>{message}</p>
-            <small>صورت را در بیضی نگه دارید؛ ثبت تصویر خودکار انجام می‌شود.</small>
+            <small>Keep your face inside the oval. Your photo will be captured automatically.</small>
           </>
         ) : null}
         {phase === "done" ? (
           <>
-            <h3>بررسی دوربین کامل شد</h3>
-            <p>{phoneToken ? "سه زاویه ذخیره شد. به رایانه‌ای که در آن حساب می‌سازید برگردید." : "نتیجه به درخواست ثبت‌نام شما متصل شد."}</p>
+            <h3>Camera verification complete</h3>
+            <p>
+              {phoneToken
+                ? "The three angles are saved. Return to the computer where you are creating the account."
+                : "The result has been attached to your account request."}
+            </p>
             {phoneToken ? null : (
               <a className="gh-button" href={housePath("/login?mode=up")}>
                 RETURN
@@ -362,7 +364,7 @@ export function FaceScan({ phoneToken = "" }: { phoneToken?: string }) {
         ) : null}
         {phase === "error" ? (
           <>
-            <h3>نیاز به اقدام</h3>
+            <h3>Action required</h3>
             <p>{error}</p>
             <button type="button" className="gh-button" onClick={() => window.location.reload()}>
               TRY AGAIN
