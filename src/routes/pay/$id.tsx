@@ -41,6 +41,7 @@ function PayPage() {
   const [region, setRegion] = useState("");
   const [postalCode, setPostalCode] = useState("");
   const [country, setCountry] = useState("");
+  const [method, setMethod] = useState<"in_person" | "remote">("remote");
   const loaded = useRef(false);
   const countryTouched = useRef(false);
 
@@ -67,6 +68,7 @@ function PayPage() {
         setRegion(saved?.region ?? "");
         setPostalCode(saved?.postalCode ?? "");
         setCountry(saved?.country ?? knownCountry(next));
+        setMethod(saved?.method === "in_person" ? "in_person" : "remote");
         loaded.current = true;
       } else if (!countryTouched.current && !next.delivery) {
         setCountry(knownCountry(next));
@@ -95,17 +97,19 @@ function PayPage() {
     event.preventDefault();
     setBusy(true);
     setError("");
+    const remote = method === "remote";
     const result = await saveDelivery({
       data: {
         saleId: id,
+        method,
         recipientName: name,
         phone,
-        line1,
-        line2: line2 || undefined,
-        city,
-        region: region || undefined,
-        postalCode,
-        country,
+        line1: remote ? line1 : undefined,
+        line2: remote ? line2 || undefined : undefined,
+        city: remote ? city : undefined,
+        region: remote ? region || undefined : undefined,
+        postalCode: remote ? postalCode : undefined,
+        country: remote ? country : undefined,
       },
     });
     setBusy(false);
@@ -122,10 +126,10 @@ function PayPage() {
     <Shell>
       <PayShell>
         <p className="mt-8 text-xs uppercase tracking-widest text-muted">{showAddress ? "Delivery" : "Payment"}</p>
-        <h1 className="mt-3 font-display text-4xl font-medium">{showAddress ? "Where should it be sent?" : "Choose how to pay"}</h1>
+        <h1 className="mt-3 font-display text-4xl font-medium">{showAddress ? "How will you receive it?" : "Choose how to pay"}</h1>
         <p className="mt-3 max-w-2xl text-sm leading-7 text-muted">
           {showAddress
-            ? "The full delivery address comes before payment."
+            ? "Choose in-person collection or delivery. An address and a postal code are required only for delivery."
             : "You choose the method. Location does not pick it. No bank is contacted and no money is taken."}
         </p>
         {error ? <p className="mt-4 text-sm text-wine">{error}</p> : null}
@@ -146,6 +150,17 @@ function PayPage() {
               ) : null}
               {showAddress ? (
                 <form className="grid gap-4" onSubmit={(event) => void save(event)}>
+                  <fieldset className="grid gap-3">
+                    <legend className="text-sm font-medium">Delivery method</legend>
+                    <label className="flex items-center gap-3 text-sm">
+                      <input type="radio" name="delivery-method" checked={method === "in_person"} onChange={() => setMethod("in_person")} className="size-4 accent-black" />
+                      In-person collection
+                    </label>
+                    <label className="flex items-center gap-3 text-sm">
+                      <input type="radio" name="delivery-method" checked={method === "remote"} onChange={() => setMethod("remote")} className="size-4 accent-black" />
+                      Remote delivery
+                    </label>
+                  </fieldset>
                   <label className="grid gap-2 text-sm">
                     <span className="font-medium">Full name</span>
                     <input className={controlClass} value={name} autoComplete="name" onChange={(event) => setName(event.target.value)} />
@@ -154,51 +169,58 @@ function PayPage() {
                     <span className="font-medium">Phone</span>
                     <input className={controlClass} value={phone} autoComplete="tel" inputMode="tel" onChange={(event) => setPhone(event.target.value)} />
                   </label>
-                  <label className="grid gap-2 text-sm">
-                    <span className="font-medium">Street address</span>
-                    <input className={controlClass} value={line1} autoComplete="address-line1" onChange={(event) => setLine1(event.target.value)} />
-                  </label>
-                  <label className="grid gap-2 text-sm">
-                    <span className="font-medium">Apartment, floor, or company</span>
-                    <input className={controlClass} value={line2} autoComplete="address-line2" onChange={(event) => setLine2(event.target.value)} />
-                  </label>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <label className="grid gap-2 text-sm">
-                      <span className="font-medium">City</span>
-                      <input className={controlClass} value={city} autoComplete="address-level2" onChange={(event) => setCity(event.target.value)} />
-                    </label>
-                    <label className="grid gap-2 text-sm">
-                      <span className="font-medium">Region</span>
-                      <input className={controlClass} value={region} autoComplete="address-level1" onChange={(event) => setRegion(event.target.value)} />
-                    </label>
-                  </div>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <label className="grid gap-2 text-sm">
-                      <span className="font-medium">Postal code</span>
-                      <input className={controlClass} value={postalCode} autoComplete="postal-code" onChange={(event) => setPostalCode(event.target.value)} />
-                    </label>
-                    <label className="grid gap-2 text-sm">
-                      <span className="font-medium">Country</span>
-                      <select
-                        className={controlClass}
-                        value={country}
-                        autoComplete="country"
-                        onChange={(event) => {
-                          countryTouched.current = true;
-                          setCountry(event.target.value);
-                        }}
-                      >
-                        <option value="">Select a country</option>
-                        {desk.countries.map((item) => (
-                          <option key={item.code} value={item.code}>
-                            {item.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
-                  <Button type="submit" disabled={busy || !country}>
-                    {busy ? "Saving the address…" : "Continue to payment"}
+                  {method === "remote" ? (
+                    <>
+                      <label className="grid gap-2 text-sm">
+                        <span className="font-medium">Street address</span>
+                        <input className={controlClass} value={line1} autoComplete="address-line1" required onChange={(event) => setLine1(event.target.value)} />
+                      </label>
+                      <label className="grid gap-2 text-sm">
+                        <span className="font-medium">Apartment, floor, or company</span>
+                        <input className={controlClass} value={line2} autoComplete="address-line2" onChange={(event) => setLine2(event.target.value)} />
+                      </label>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <label className="grid gap-2 text-sm">
+                          <span className="font-medium">City</span>
+                          <input className={controlClass} value={city} autoComplete="address-level2" required onChange={(event) => setCity(event.target.value)} />
+                        </label>
+                        <label className="grid gap-2 text-sm">
+                          <span className="font-medium">Region</span>
+                          <input className={controlClass} value={region} autoComplete="address-level1" onChange={(event) => setRegion(event.target.value)} />
+                        </label>
+                      </div>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <label className="grid gap-2 text-sm">
+                          <span className="font-medium">Postal code</span>
+                          <input className={controlClass} value={postalCode} autoComplete="postal-code" required onChange={(event) => setPostalCode(event.target.value)} />
+                        </label>
+                        <label className="grid gap-2 text-sm">
+                          <span className="font-medium">Country</span>
+                          <select
+                            className={controlClass}
+                            value={country}
+                            autoComplete="country"
+                            required
+                            onChange={(event) => {
+                              countryTouched.current = true;
+                              setCountry(event.target.value);
+                            }}
+                          >
+                            <option value="">Select a country</option>
+                            {desk.countries.map((item) => (
+                              <option key={item.code} value={item.code}>
+                                {item.name}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      </div>
+                    </>
+                  ) : (
+                    <p className="text-sm text-muted">In-person collection. No address and no postal code.</p>
+                  )}
+                  <Button type="submit" disabled={busy || (method === "remote" && !country)}>
+                    {busy ? "Saving…" : "Continue to payment"}
                   </Button>
                 </form>
               ) : null}
@@ -207,15 +229,21 @@ function PayPage() {
                   <div className="border border-line bg-paper p-4 text-sm leading-6">
                     <p className="font-medium">{desk.delivery.recipientName}</p>
                     <p className="text-muted">{desk.delivery.phone}</p>
-                    <p className="text-muted">
-                      {desk.delivery.line1}
-                      {desk.delivery.line2 ? `, ${desk.delivery.line2}` : ""}
-                      {`, ${desk.delivery.city}`}
-                      {desk.delivery.region ? `, ${desk.delivery.region}` : ""} {desk.delivery.postalCode}
-                    </p>
-                    <p className="text-muted">{desk.delivery.countryName}</p>
+                    {desk.delivery.method === "in_person" ? (
+                      <p className="text-muted">In-person collection</p>
+                    ) : (
+                      <>
+                        <p className="text-muted">
+                          {desk.delivery.line1}
+                          {desk.delivery.line2 ? `, ${desk.delivery.line2}` : ""}
+                          {`, ${desk.delivery.city}`}
+                          {desk.delivery.region ? `, ${desk.delivery.region}` : ""} {desk.delivery.postalCode}
+                        </p>
+                        <p className="text-muted">{desk.delivery.countryName}</p>
+                      </>
+                    )}
                     <button type="button" className="mt-2 underline" onClick={() => setEditing(true)}>
-                      Change address
+                      Change delivery
                     </button>
                   </div>
                   <ul className="grid gap-2">

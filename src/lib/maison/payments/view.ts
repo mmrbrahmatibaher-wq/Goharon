@@ -34,7 +34,10 @@ export type SandboxPaymentAdmin = SandboxPaymentView & {
   suggestedCountry: string | null;
 };
 
+export type DeliveryMethod = "in_person" | "remote";
+
 export type DeliveryView = {
+  method: DeliveryMethod;
   recipientName: string;
   phone: string;
   line1: string;

@@ -40,7 +40,11 @@ export function PaySummary({
         </div>
         <div className="flex justify-between gap-4">
           <dt className="text-muted">Delivery</dt>
-          <dd>{desk.delivery?.countryName ?? "Not entered"}</dd>
+          <dd>
+            {desk.delivery?.method === "in_person"
+              ? "In-person collection"
+              : desk.delivery?.countryName ?? "Not entered"}
+          </dd>
         </div>
         <div className="flex justify-between gap-4">
           <dt className="text-muted">House account</dt>

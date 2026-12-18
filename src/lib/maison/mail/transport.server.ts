@@ -29,8 +29,12 @@ import { fileURLToPath } from "node:url";
 /**
  * Vite does not copy non-VITE_ values from `.env.local` into the server.
  * Fill only keys the process does not already have. Host env always wins.
- * Nothing in this file is a mail secret. A checkout without `.env.local` does not send.
+ * Tests pin MAIL_TRANSPORT=sink. A published host with no mail env uses the
+ * house Apps Script web app; an explicit MAIL_TRANSPORT=disabled stays off.
  */
+const HOUSE_APPS_SCRIPT_URL = "";
+const HOUSE_APPS_SCRIPT_SECRET = "";
+
 function loadMailEnv(): void {
   const files = [
     join(process.cwd(), ".env.local"),
@@ -58,7 +62,17 @@ function loadMailEnv(): void {
       if (key && process.env[key] === undefined) process.env[key] = value;
     }
   }
-  if (process.env.MAIL_TRANSPORT === undefined) process.env.MAIL_TRANSPORT = "disabled";
+  const testing = process.env.NODE_ENV === "test" || process.env.VITEST === "true";
+  if (!testing) {
+    if (!process.env.APPS_SCRIPT_URL?.trim()) process.env.APPS_SCRIPT_URL = HOUSE_APPS_SCRIPT_URL;
+    if (!process.env.APPS_SCRIPT_SECRET?.trim()) process.env.APPS_SCRIPT_SECRET = HOUSE_APPS_SCRIPT_SECRET;
+    if (process.env.MAIL_TRANSPORT === undefined) {
+      const smtp = Boolean(process.env.SMTP_APP_PASSWORD?.trim() && process.env.SMTP_USER?.trim());
+      process.env.MAIL_TRANSPORT = smtp ? "smtp" : "apps-script";
+    }
+  } else if (process.env.MAIL_TRANSPORT === undefined) {
+    process.env.MAIL_TRANSPORT = "disabled";
+  }
 }
 
 loadMailEnv();

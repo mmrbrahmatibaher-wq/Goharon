@@ -93,6 +93,22 @@ function PersonPage() {
                 <dt className="text-muted">Country</dt>
                 <dd>{person.country ?? "—"}</dd>
               </div>
+              <div>
+                <dt className="text-muted">Postal code</dt>
+                <dd>{person.postalCode ?? "—"}</dd>
+              </div>
+              <div>
+                <dt className="text-muted">{person.documentKind === "id_card" ? "Identity card" : person.documentKind === "passport" ? "Passport" : "Identity document"}</dt>
+                <dd>{person.documentNumber ?? "—"}</dd>
+              </div>
+              <div>
+                <dt className="text-muted">Face check</dt>
+                <dd>
+                  {person.faceStatus === "passed" && person.faceHuman != null
+                    ? `${Math.round(person.faceHuman * 100)}% live person · about ${Math.round(person.faceAge ?? 0)} years`
+                    : "Not recorded"}
+                </dd>
+              </div>
               <div className="sm:col-span-2">
                 <dt className="text-muted">Home address</dt>
                 <dd>{person.address ?? "—"}</dd>
@@ -136,6 +152,35 @@ function PersonPage() {
                 </dd>
               </div>
             </dl>
+            {person.documentCaptureId || person.faceCaptureId ? (
+              <div className="mt-8">
+                <h2 className="font-display text-3xl">Identity scans</h2>
+                <p className="mt-2 text-xs leading-5 text-muted">
+                  The percentage is the on-device face model, not a government check. Review the photographs before you approve the account.
+                </p>
+                {person.documentCaptureId ? (
+                  <img
+                    src={`/api/identity-photo?id=${encodeURIComponent(person.documentCaptureId)}&slot=document`}
+                    alt="Identity document"
+                    className="mt-4 max-h-72 border border-line"
+                  />
+                ) : null}
+                {person.faceCaptureId ? (
+                  <div className="mt-4 grid grid-cols-3 gap-2">
+                    {(["right", "front", "left"] as const).map((slot) => (
+                      <figure key={slot}>
+                        <img
+                          src={`/api/identity-photo?id=${encodeURIComponent(person.faceCaptureId ?? "")}&slot=${slot}`}
+                          alt=""
+                          className="aspect-[3/4] w-full border border-line object-cover"
+                        />
+                        <figcaption className="mt-1 text-xs text-muted">{slot === "right" ? "Right" : slot === "left" ? "Left" : "Front"}</figcaption>
+                      </figure>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
             {person.role !== "admin" && !isPrincipalEmail(person.email) ? (
               <div className="mt-8 flex flex-wrap gap-3">
                 <Button type="button" disabled={busy || person.accountStatus === "approved"} onClick={() => decide("approved")}>

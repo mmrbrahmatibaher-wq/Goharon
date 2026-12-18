@@ -1,16 +1,23 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { authClient } from "@/lib/auth/client";
 import { saveContact, warmHouse } from "@/lib/maison/api";
+import { documentKindFor, documentLabel, RESIDENCES } from "@/lib/maison/countries";
 import { previewPathPrefix } from "@/lib/preview-path-prefix";
+import { DocumentCapture } from "@/components/document-capture";
 
 const BEARER_KEY = "grok-auth.bearer-token";
 const RECAPTCHA_SITE_KEY = "6LdrZ0guAAAAAOeIDv4tUzm8LnFwPJvRp8f8ov5W";
+const DRAFT_KEY = "goharon.signup.draft";
+const FACE_KEY = "goharon.face.result";
+const DOC_KEY = "goharon.doc.result";
 
 type Mode = "in" | "up";
-type Field = "" | "form" | "name" | "phone" | "occupation" | "address" | "card" | "email" | "password" | "robot";
+type Field = "" | "form" | "name" | "phone" | "occupation" | "address" | "card" | "email" | "password" | "robot" | "postal" | "document" | "country" | "face";
 type Grecaptcha = {
   ready: (cb: () => void) => void;
   render: (el: HTMLElement, opts: Record<string, unknown>) => number;
+  getResponse: (widgetId?: number) => string;
+  reset: (widgetId?: number) => void;
 };
 
 function validEmail(value: string) {
@@ -80,6 +87,14 @@ export function HouseAuthForm({
   const [occupation, setOccupation] = useState("");
   const [income, setIncome] = useState("");
   const [country, setCountry] = useState("");
+  const [postalCode, setPostalCode] = useState("");
+  const [documentNumber, setDocumentNumber] = useState("");
+  const [documentCaptureId, setDocumentCaptureId] = useState("");
+  const [faceCaptureId, setFaceCaptureId] = useState("");
+  const [faceHuman, setFaceHuman] = useState<number | null>(null);
+  const [faceAge, setFaceAge] = useState<number | null>(null);
+  const [showDoc, setShowDoc] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
   const [address, setAddress] = useState("");
   const [card, setCard] = useState("");
   const [email, setEmail] = useState(presetEmail);
@@ -92,12 +107,68 @@ export function HouseAuthForm({
   const [review, setReview] = useState<"" | "sent" | "pending" | "rejected">("");
   const opened = useRef(Date.now());
   const tokenRef = useRef("");
+  const widgetRef = useRef<number | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
 
   function fail(next: Field, message: string) {
     setField(next);
     setError(message);
   }
+
+  function readCaptcha(): string {
+    const api = (window as Window & { grecaptcha?: Grecaptcha }).grecaptcha;
+    const live = widgetRef.current != null && api?.getResponse ? String(api.getResponse(widgetRef.current) || "") : "";
+    const token = (live || tokenRef.current).trim();
+    if (token) tokenRef.current = token;
+    return token;
+  }
+
+  function resetCaptcha() {
+    tokenRef.current = "";
+    const api = (window as Window & { grecaptcha?: Grecaptcha }).grecaptcha;
+    if (widgetRef.current != null) api?.reset(widgetRef.current);
+  }
+
+  useEffect(() => {
+    try {
+      const draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || "null") as Record<string, string> | null;
+      if (draft && initialMode === "up") {
+        if (draft.firstName) setFirstName(draft.firstName);
+        if (draft.lastName) setLastName(draft.lastName);
+        if (draft.phone) setPhone(draft.phone);
+        if (draft.occupation) setOccupation(draft.occupation);
+        if (draft.income) setIncome(draft.income);
+        if (draft.country) setCountry(draft.country);
+        if (draft.postalCode) setPostalCode(draft.postalCode);
+        if (draft.documentNumber) setDocumentNumber(draft.documentNumber);
+        if (draft.address) setAddress(draft.address);
+        if (draft.email) setEmail(draft.email);
+      }
+      const face = JSON.parse(sessionStorage.getItem(FACE_KEY) || "null") as { id?: string; human?: number; age?: number } | null;
+      if (face?.id && typeof face.human === "number" && face.human >= 0.85 && typeof face.age === "number" && face.age >= 18) {
+        setFaceCaptureId(face.id);
+        setFaceHuman(face.human);
+        setFaceAge(face.age);
+      }
+      const doc = JSON.parse(sessionStorage.getItem(DOC_KEY) || "null") as { id?: string } | null;
+      if (doc?.id) setDocumentCaptureId(doc.id);
+    } catch {
+      /* storage blocked */
+    }
+    setHydrated(true);
+  }, [initialMode]);
+
+  useEffect(() => {
+    if (!hydrated || mode !== "up") return;
+    try {
+      sessionStorage.setItem(
+        DRAFT_KEY,
+        JSON.stringify({ firstName, lastName, phone, occupation, income, country, postalCode, documentNumber, address, email }),
+      );
+    } catch {
+      /* storage blocked */
+    }
+  }, [hydrated, mode, firstName, lastName, phone, occupation, income, country, postalCode, documentNumber, address, email]);
 
   useEffect(() => {
     if (review) return;
@@ -108,7 +179,7 @@ export function HouseAuthForm({
       if (dead || !grecaptcha || !boxRef.current || boxRef.current.childElementCount > 0) return;
       grecaptcha.ready(() => {
         if (dead || !boxRef.current || boxRef.current.childElementCount > 0) return;
-        grecaptcha.render(boxRef.current, {
+        widgetRef.current = grecaptcha.render(boxRef.current, {
           sitekey: RECAPTCHA_SITE_KEY,
           callback: (token: string) => {
             tokenRef.current = token;
@@ -155,6 +226,7 @@ export function HouseAuthForm({
       dead = true;
       if (timer) window.clearInterval(timer);
       tokenRef.current = "";
+      widgetRef.current = null;
       if (boxRef.current) boxRef.current.replaceChildren();
     };
   }, [review, mode]);
@@ -177,6 +249,26 @@ export function HouseAuthForm({
       }
       if (address.trim().length < 8) {
         fail("address", "Home address: enter the full address, at least 8 characters.");
+        return;
+      }
+      if (!country) {
+        fail("country", "Country: choose your country of residence.");
+        return;
+      }
+      if (!/^[A-Za-z0-9][A-Za-z0-9 -]{2,11}$/.test(postalCode.trim())) {
+        fail("postal", "Postal code: enter the postal code for that address.");
+        return;
+      }
+      if (!/^[A-Za-z0-9][A-Za-z0-9 -]{4,23}$/.test(documentNumber.trim())) {
+        fail("document", "Identity document: enter the number printed on it.");
+        return;
+      }
+      if (!documentCaptureId) {
+        fail("document", "Photograph the identity card or passport before you create the account.");
+        return;
+      }
+      if (!faceCaptureId) {
+        fail("face", "Finish the three face scans before you create the account.");
         return;
       }
       const cardDigits = card.replace(/\D/g, "");
@@ -202,7 +294,7 @@ export function HouseAuthForm({
       fail("form", "The house could not confirm this request.");
       return;
     }
-    if (!tokenRef.current) {
+    if (!readCaptcha()) {
       fail("robot", "Verification: tick I'm not a robot before you submit.");
       return;
     }
@@ -212,7 +304,7 @@ export function HouseAuthForm({
     }
     setPending(true);
     await warmHouse().catch(() => undefined);
-    const turnstile = tokenRef.current;
+    const turnstile = readCaptcha();
     clearBearer();
     try {
       await authClient.signOut();
@@ -235,7 +327,7 @@ export function HouseAuthForm({
           ...(turnstile ? { "x-goharon-recaptcha": turnstile } : {}),
         },
         credentials: "include",
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ ...payload, recaptchaToken: turnstile }),
       });
     } catch {
       setPending(false);
@@ -260,8 +352,20 @@ export function HouseAuthForm({
         return;
       }
       const problem = fieldError(response.status, body, mode);
-      fail(problem.field, problem.message);
-      return;
+      if (problem.field === "robot") resetCaptcha();
+      const already = mode === "up" && (String(body.code ?? "").toUpperCase() === "USER_ALREADY_EXISTS" || /already exists|already registered/i.test(detail));
+      if (already) {
+        const session = await authClient.getSession().catch(() => null);
+        const sessionEmail = String(session?.data?.user?.email ?? "").trim().toLowerCase();
+        if (sessionEmail !== normalized) {
+          fail(problem.field, problem.message);
+          return;
+        }
+        setPending(true);
+      } else {
+        fail(problem.field, problem.message);
+        return;
+      }
     }
     if (isLivePreviewHost()) {
       const token = response.headers.get("set-auth-token") || "";
@@ -282,20 +386,33 @@ export function HouseAuthForm({
           phone,
           occupation,
           monthlyIncome: income,
-          country,
           address,
           cardLast4: card.replace(/\D/g, "").slice(-4),
+          countryCode: country,
+          postalCode: postalCode.trim(),
+          documentNumber: documentNumber.trim(),
+          faceCaptureId,
+          documentCaptureId,
+          requireIdentity: true,
         },
       });
       if (!saved.ok) {
         setPending(false);
         const where = /phone/i.test(saved.error)
           ? "phone"
-          : /address/i.test(saved.error)
-            ? "address"
-            : /name/i.test(saved.error)
-              ? "name"
-              : "form";
+          : /postal/i.test(saved.error)
+            ? "postal"
+            : /face check/i.test(saved.error)
+              ? "face"
+              : /document|passport|identity/i.test(saved.error)
+              ? "document"
+              : /country/i.test(saved.error)
+                ? "country"
+                : /address/i.test(saved.error)
+                  ? "address"
+                  : /name/i.test(saved.error)
+                    ? "name"
+                    : "form";
         fail(where, saved.error);
         return;
       }
@@ -305,6 +422,13 @@ export function HouseAuthForm({
         /* the review screen does not keep a session */
       }
       clearBearer();
+      try {
+        sessionStorage.removeItem(DRAFT_KEY);
+        sessionStorage.removeItem(FACE_KEY);
+        sessionStorage.removeItem(DOC_KEY);
+      } catch {
+        /* storage blocked */
+      }
       setPending(false);
       setReview("sent");
       return;
@@ -374,9 +498,92 @@ export function HouseAuthForm({
                     <input className={lineClass} value={address} onChange={(e) => setAddress(e.target.value)} required autoComplete="street-address" aria-invalid={field === "address"} />
                   </Line>
                   {hint("address")}
-                  <Line label="Country">
-                    <input className={lineClass} value={country} onChange={(e) => setCountry(e.target.value)} autoComplete="country-name" />
+                  <Line label="Postal code*" invalid={field === "postal"}>
+                    <input className={lineClass} value={postalCode} onChange={(e) => setPostalCode(e.target.value)} required autoComplete="postal-code" aria-invalid={field === "postal"} />
                   </Line>
+                  {hint("postal")}
+                  <Line label="Country of residence*" invalid={field === "country"}>
+                    <select
+                      className={lineClass}
+                      value={country}
+                      required
+                      autoComplete="country"
+                      aria-invalid={field === "country"}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        if (country && next && documentKindFor(country) !== documentKindFor(next)) {
+                          setDocumentNumber("");
+                          setDocumentCaptureId("");
+                          try {
+                            sessionStorage.removeItem(DOC_KEY);
+                          } catch {
+                            /* storage blocked */
+                          }
+                        }
+                        setCountry(next);
+                      }}
+                    >
+                      <option value="">Select a country</option>
+                      {RESIDENCES.map((item) => (
+                        <option key={item.code} value={item.code}>
+                          {item.flag} {item.name}
+                        </option>
+                      ))}
+                    </select>
+                  </Line>
+                  {hint("country")}
+                  <Line label={country ? documentLabel(country) : "Identity document number*"} invalid={field === "document"}>
+                    <input
+                      className={lineClass}
+                      value={documentNumber}
+                      onChange={(e) => setDocumentNumber(e.target.value)}
+                      required
+                      autoComplete="off"
+                      aria-invalid={field === "document"}
+                    />
+                  </Line>
+                  {hint("document")}
+                  {country ? (
+                    <p className="text-[11px] leading-5 text-neutral-500">
+                      {documentKindFor(country) === "id_card"
+                        ? "European countries use the national identity card number."
+                        : "Countries outside Europe use the passport number."}
+                    </p>
+                  ) : null}
+                  {country ? (
+                    <div className={`border p-4 text-left ${field === "face" || field === "document" ? "border-wine" : "border-neutral-300"}`}>
+                      <p className="text-[11px] uppercase tracking-[0.14em] text-neutral-500">
+                        {documentKindFor(country) === "id_card" ? "Identity card photograph*" : "Passport photograph*"}
+                      </p>
+                      <p className="mt-2 text-sm leading-6 text-neutral-600">
+                        {documentCaptureId
+                          ? "Photograph saved. It will be sent with this request."
+                          : documentKindFor(country) === "id_card"
+                            ? "Photograph the identity card. The frame is the card's size."
+                            : "Photograph the passport photo page. The frame is the page's size."}
+                      </p>
+                      <button type="button" className="mt-3 border border-black px-4 py-2 text-[11px] uppercase tracking-[0.16em]" onClick={() => setShowDoc(true)}>
+                        {documentCaptureId ? "Photograph again" : "Photograph the document"}
+                      </button>
+                      <p className="mt-5 text-[11px] uppercase tracking-[0.14em] text-neutral-500">Face check*</p>
+                      <p className="mt-2 text-sm leading-6 text-neutral-600">
+                        {faceCaptureId
+                          ? `Accepted. About ${Math.round(faceAge ?? 0)} years, ${Math.round((faceHuman ?? 0) * 100)}% live person.`
+                          : "Three scans — right side, front, then left side. Accepted only above 85% live person and 18 or older."}
+                      </p>
+                      <button
+                        type="button"
+                        className="mt-3 border border-black px-4 py-2 text-[11px] uppercase tracking-[0.16em]"
+                        onClick={() => {
+                          const prefix = previewPathPrefix(window.location.hostname, window.location.pathname) ?? "";
+                          window.location.assign(`${prefix}/verify-face`);
+                        }}
+                      >
+                        {faceCaptureId ? "Run the face check again" : "Start face check"}
+                      </button>
+                    </div>
+                  ) : null}
+                  {hint("face")}
                   <Line label="Monthly income (USD)">
                     <input className={lineClass} value={income} onChange={(e) => setIncome(e.target.value)} inputMode="decimal" autoComplete="off" />
                   </Line>
@@ -440,6 +647,25 @@ export function HouseAuthForm({
           </form>
         </>
       )}
+      {showDoc && country && mode === "up" ? (
+        <div className="fixed inset-0 z-50 overflow-auto bg-black">
+          <DocumentCapture
+            kind={documentKindFor(country)}
+            email={email}
+            onClose={() => setShowDoc(false)}
+            onDone={(id) => {
+              setDocumentCaptureId(id);
+              try {
+                sessionStorage.setItem(DOC_KEY, JSON.stringify({ id }));
+              } catch {
+                /* storage blocked */
+              }
+              setShowDoc(false);
+              if (field === "document") fail("", "");
+            }}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

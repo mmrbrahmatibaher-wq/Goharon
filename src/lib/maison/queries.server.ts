@@ -964,6 +964,12 @@ export type Registration = {
   country?: string;
   address?: string;
   cardLast4?: string;
+  countryCode?: string;
+  postalCode?: string;
+  documentNumber?: string;
+  faceCaptureId?: string;
+  documentCaptureId?: string;
+  requireIdentity?: boolean;
 };
 
 /**
@@ -1011,30 +1017,89 @@ export async function saveContact(
   const digits = String(input.cardLast4 ?? "").replace(/\D/g, "");
   const cardLast4 = digits ? digits.slice(-4) : null;
   if (cardLast4 && cardLast4.length !== 4) return { ok: false, error: "Enter only the last four digits of the card." };
+  let countryName = country;
+  let documentKind: "id_card" | "passport" | null = null;
+  let documentNumber: string | null = null;
+  let postalCode: string | null = null;
+  if (input.countryCode) {
+    const { residenceByCode, documentKindFor } = await import("@/lib/maison/countries");
+    const residence = residenceByCode(input.countryCode);
+    if (!residence) return { ok: false, error: "Choose a country from the list." };
+    countryName = residence.name;
+    documentKind = documentKindFor(residence.code);
+  }
+  if (input.postalCode !== undefined) {
+    postalCode = String(input.postalCode).trim();
+    if (!/^[A-Za-z0-9][A-Za-z0-9 -]{2,11}$/.test(postalCode)) return { ok: false, error: "Enter a postal code." };
+  }
+  if (input.documentNumber !== undefined) {
+    documentNumber = String(input.documentNumber).trim();
+    if (!/^[A-Za-z0-9][A-Za-z0-9 -]{4,23}$/.test(documentNumber)) {
+      return { ok: false, error: "Enter the number on the identity document." };
+    }
+  }
+  if (input.countryCode && (!postalCode || !documentNumber || !documentKind)) {
+    return { ok: false, error: "Enter the postal code and the identity document number." };
+  }
   await ensureProfile(userId);
-  await withTransaction(async (sql) => {
-    await sql.query(`update "user" set name = $2, "updatedAt" = now() where id = $1`, [
-      userId,
-      name,
-    ]);
-    await sql.query(
-      `update profiles set display_name = $2, first_name = $3, last_name = $4, phone = $5, occupation = $6, monthly_income = $7,
-          country = coalesce($8, country), address = coalesce($9, address), card_last4 = coalesce($10, card_last4)
+  await ensureIdentityColumns();
+  const { ensureIdentityStore, claimIdentity, IdentityClaimError } = await import("@/lib/maison/identity.server");
+  await ensureIdentityStore();
+  let faceHuman: number | null = null;
+  let faceAge: number | null = null;
+  let faceStatus: string | null = null;
+  let faceId: string | null = null;
+  let docId: string | null = null;
+  try {
+    await withTransaction(async (sql) => {
+      if (input.requireIdentity || input.faceCaptureId || input.documentCaptureId) {
+        const claimed = await claimIdentity(sql, userId, {
+          faceCaptureId: input.faceCaptureId,
+          documentCaptureId: input.documentCaptureId,
+          requireIdentity: input.requireIdentity,
+          documentKind,
+        });
+        faceHuman = claimed.faceHuman;
+        faceAge = claimed.faceAge;
+        faceStatus = claimed.faceStatus;
+        faceId = claimed.faceId;
+        docId = claimed.docId;
+      }
+      await sql.query(`update "user" set name = $2, "updatedAt" = now() where id = $1`, [userId, name]);
+      await sql.query(
+        `update profiles set display_name = $2, first_name = $3, last_name = $4, phone = $5, occupation = $6, monthly_income = $7,
+          country = coalesce($8, country), address = coalesce($9, address), card_last4 = coalesce($10, card_last4),
+          postal_code = coalesce($11, postal_code), document_number = coalesce($12, document_number),
+          document_kind = coalesce($13, document_kind),
+          face_capture_id = coalesce($14, face_capture_id), document_capture_id = coalesce($15, document_capture_id),
+          face_human = coalesce($16, face_human), face_age = coalesce($17, face_age), face_status = coalesce($18, face_status)
         where user_id = $1`,
-      [
-        userId,
-        name,
-        data.firstName,
-        data.lastName,
-        data.phone,
-        data.occupation,
-        data.monthlyIncome || null,
-        country,
-        address,
-        cardLast4,
-      ],
-    );
-  });
+        [
+          userId,
+          name,
+          data.firstName,
+          data.lastName,
+          data.phone,
+          data.occupation,
+          data.monthlyIncome || null,
+          countryName,
+          address,
+          cardLast4,
+          postalCode,
+          documentNumber,
+          documentKind,
+          faceId,
+          docId,
+          faceHuman,
+          faceAge,
+          faceStatus,
+        ],
+      );
+    });
+  } catch (err) {
+    if (err instanceof IdentityClaimError) return { ok: false, error: err.message };
+    throw err;
+  }
   return { ok: true, data: { saved: true } };
 }
 
@@ -1049,6 +1114,18 @@ async function audit(
     `insert into audit_log (id, actor_id, action, target, detail) values ($1,$2,$3,$4,$5)`,
     [crypto.randomUUID(), actorId, action, target, detail],
   );
+}
+
+async function ensureIdentityColumns(): Promise<void> {
+  const sql = await getSql();
+  await sql.query(`alter table profiles add column if not exists postal_code text`);
+  await sql.query(`alter table profiles add column if not exists document_number text`);
+  await sql.query(`alter table profiles add column if not exists document_kind text`);
+  await sql.query(`alter table profiles add column if not exists face_capture_id text`);
+  await sql.query(`alter table profiles add column if not exists document_capture_id text`);
+  await sql.query(`alter table profiles add column if not exists face_human numeric`);
+  await sql.query(`alter table profiles add column if not exists face_age numeric`);
+  await sql.query(`alter table profiles add column if not exists face_status text`);
 }
 
 function blank(value: unknown, max = 200): string | null {
@@ -1576,7 +1653,7 @@ export async function extendLot(
 ): Promise<Action<{ endsAt: string }>> {
   const hours = spanHours(Number(amount), unit);
   if (hours == null)
-    return { ok: false, error: "Choose a whole number of hours or days, up to 90 days." };
+    return { ok: false, error: "Choose a whole number of minutes, hours, or days, up to 90 days." };
   await requireAdmin(userId);
   return extendUnsold(userId, id, hours);
 }
@@ -1590,7 +1667,7 @@ export async function relist(
 ): Promise<Action<{ id: string; slug: string; lotNo: string }>> {
   const hours = spanHours(Number(amount), unit);
   if (hours == null)
-    return { ok: false, error: "Choose a whole number of hours or days, up to 90 days." };
+    return { ok: false, error: "Choose a whole number of minutes, hours, or days, up to 90 days." };
   await requireAdmin(userId);
   return relistLot(userId, id, { hours, startsAt });
 }
@@ -1644,10 +1721,12 @@ export async function listPeople(userId: string): Promise<PersonRow[]> {
   await sql.query(
     `insert into profiles (user_id, role, display_name) select id, 'member', name from "user" on conflict (user_id) do nothing`,
   );
-  // No card data is selected or returned: the PAN column is no longer read anywhere (QA C2).
+  await ensureIdentityColumns();
   const rows = await sql.query<Row>(
     `select u.id, u.email, u.name, u."createdAt" as created_at, p.role, p.suspended, p.kyc_status, p.phone,
       p.first_name, p.last_name, p.occupation, p.monthly_income, p.country, p.address, p.card_last4, p.account_status,
+      p.postal_code, p.document_number, p.document_kind,
+      p.face_capture_id, p.document_capture_id, p.face_human, p.face_age, p.face_status,
       (select count(*) from bids b where b.user_id = u.id) as bid_count,
       (select count(*) from sale_results r where r.user_id = u.id and r.forfeited_at is null) as win_count
      from "user" u left join profiles p on p.user_id = u.id
@@ -1666,6 +1745,14 @@ export async function listPeople(userId: string): Promise<PersonRow[]> {
     monthlyIncome: text(row.monthly_income),
     country: text(row.country),
     address: text(row.address),
+    postalCode: text(row.postal_code),
+    documentNumber: text(row.document_number),
+    documentKind: text(row.document_kind),
+    faceCaptureId: text(row.face_capture_id),
+    documentCaptureId: text(row.document_capture_id),
+    faceHuman: num(row.face_human),
+    faceAge: num(row.face_age),
+    faceStatus: text(row.face_status),
     cardLast4: text(row.card_last4),
     role: String(row.role ?? "member"),
     suspended: Boolean(row.suspended),
@@ -1940,5 +2027,17 @@ export async function listAudit(userId: string): Promise<AuditRow[]> {
 
 export async function warm(): Promise<{ ok: true }> {
   await ensureHouse();
+  try {
+    const { runMailWorker } = await import("@/lib/maison/mail/outbox.server");
+    await runMailWorker({ limit: 8 });
+  } catch (err) {
+    console.error(
+      JSON.stringify({
+        level: "error",
+        event: "mail.warm_flush_failed",
+        message: err instanceof Error ? err.message : "flush failed",
+      }),
+    );
+  }
   return { ok: true };
 }

@@ -246,6 +246,14 @@ export type PersonRow = {
   monthlyIncome: string | null;
   country: string | null;
   address: string | null;
+  postalCode: string | null;
+  documentNumber: string | null;
+  documentKind: string | null;
+  faceCaptureId: string | null;
+  documentCaptureId: string | null;
+  faceHuman: number | null;
+  faceAge: number | null;
+  faceStatus: string | null;
   cardLast4: string | null;
   role: string;
   suspended: boolean;

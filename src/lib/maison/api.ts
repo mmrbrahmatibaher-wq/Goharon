@@ -44,7 +44,7 @@ const lotPayload = z
   })
   .strict() satisfies z.ZodType<LotPayload>;
 
-const span = z.object({ id, amount: z.number().int().min(1).max(2160), unit: z.enum(["hours", "days"]) });
+const span = z.object({ id, amount: z.number().int().min(1).max(129600), unit: z.enum(["minutes", "hours", "days"]) });
 
 export const requestResetCode = createServerFn({ method: "POST" })
   .validator(parse(z.string().trim().min(6).max(254)))
@@ -327,6 +327,12 @@ export const saveContact = createServerFn({ method: "POST" })
           country: short(80).optional(),
           address: short(300).optional(),
           cardLast4: short(24).optional(),
+          countryCode: z.string().regex(/^[A-Za-z]{2}$/).optional(),
+          postalCode: short(16).optional(),
+          documentNumber: short(32).optional(),
+          faceCaptureId: z.string().uuid().optional(),
+          documentCaptureId: z.string().uuid().optional(),
+          requireIdentity: z.boolean().optional(),
         })
         .strict(),
     ),
@@ -525,14 +531,15 @@ export const saveDelivery = createServerFn({ method: "POST" })
       z
         .object({
           saleId: id,
+          method: z.enum(["in_person", "remote"]),
           recipientName: z.string().min(2).max(80),
           phone: z.string().min(8).max(30),
-          line1: z.string().min(4).max(120),
+          line1: z.string().max(120).optional(),
           line2: z.string().max(120).optional(),
-          city: z.string().min(2).max(80),
+          city: z.string().max(80).optional(),
           region: z.string().max(80).optional(),
-          postalCode: z.string().min(2).max(16),
-          country: countryCode,
+          postalCode: z.string().max(16).optional(),
+          country: z.string().max(8).optional(),
         })
         .strict(),
     ),

@@ -227,31 +227,45 @@ export async function openCheckout(userId: string, saleId: string): Promise<Chec
 
 export type DeliveryInput = {
   saleId: string;
+  method: "in_person" | "remote";
   recipientName: string;
   phone: string;
-  line1: string;
+  line1?: string;
   line2?: string;
-  city: string;
+  city?: string;
   region?: string;
-  postalCode: string;
-  country: string;
+  postalCode?: string;
+  country?: string;
 };
 
 export async function saveDelivery(userId: string, input: DeliveryInput): Promise<Action<DeliveryView>> {
-  const country = input.country.toUpperCase();
-  if (!countryByCode(country)) return { ok: false, error: "Choose a country for the delivery." };
+  const method = input.method === "in_person" ? "in_person" : "remote";
   const recipientName = input.recipientName.trim().replace(/\s+/g, " ");
   const phone = input.phone.trim();
-  const line1 = input.line1.trim();
-  const line2 = input.line2?.trim() || null;
-  const city = input.city.trim();
-  const region = input.region?.trim() || null;
-  const postalCode = input.postalCode.trim();
   if (recipientName.length < 2) return { ok: false, error: "Enter the recipient's name." };
   if (phone.replace(/\D/g, "").length < 8) return { ok: false, error: "Enter a phone number." };
-  if (line1.length < 4) return { ok: false, error: "Enter the street address." };
-  if (city.length < 2) return { ok: false, error: "Enter the city." };
-  if (postalCode.length < 2) return { ok: false, error: "Enter the postal code." };
+
+  let line1 = "";
+  let line2: string | null = null;
+  let city = "";
+  let region: string | null = null;
+  let postalCode = "";
+  let country = "US";
+  if (method === "remote") {
+    country = String(input.country ?? "").toUpperCase();
+    if (!countryByCode(country)) return { ok: false, error: "Choose a country for the delivery." };
+    line1 = String(input.line1 ?? "").trim();
+    line2 = input.line2?.trim() || null;
+    city = String(input.city ?? "").trim();
+    region = input.region?.trim() || null;
+    postalCode = String(input.postalCode ?? "").trim();
+    if (line1.length < 4) return { ok: false, error: "Enter the street address." };
+    if (city.length < 2) return { ok: false, error: "Enter the city." };
+    if (postalCode.length < 2) return { ok: false, error: "Enter the postal code." };
+  } else {
+    const detected = (await locateBuyer(userId)).country;
+    country = detected && countryByCode(detected) ? detected : "US";
+  }
 
   const { getPayable } = await import("@/lib/maison/queries.server");
   const sale = await getPayable(userId, input.saleId);
@@ -263,8 +277,8 @@ export async function saveDelivery(userId: string, input: DeliveryInput): Promis
   await ensureDeliveryTable(sql);
   await sql.query(
     `insert into sale_delivery (
-       sale_id, user_id, recipient_name, phone, line1, line2, city, region, postal_code, country, detected_country, updated_at
-     ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11, now())
+       sale_id, user_id, recipient_name, phone, line1, line2, city, region, postal_code, country, detected_country, method, updated_at
+     ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12, now())
      on conflict (sale_id) do update set
        recipient_name = excluded.recipient_name,
        phone = excluded.phone,
@@ -275,12 +289,13 @@ export async function saveDelivery(userId: string, input: DeliveryInput): Promis
        postal_code = excluded.postal_code,
        country = excluded.country,
        detected_country = excluded.detected_country,
+       method = excluded.method,
        updated_at = now()
      where sale_delivery.user_id = excluded.user_id`,
-    [input.saleId, userId, recipientName, phone, line1, line2, city, region, postalCode, country, detected],
+    [input.saleId, userId, recipientName, phone, line1, line2, city, region, postalCode, country, detected, method],
   );
   const saved = await readDelivery(sql, userId, input.saleId);
-  if (!saved) return { ok: false, error: "The delivery address could not be saved." };
+  if (!saved) return { ok: false, error: "The delivery details could not be saved." };
   return { ok: true, data: saved };
 }
 
@@ -298,15 +313,17 @@ async function ensureDeliveryTable(sql: Sql): Promise<void> {
        postal_code text not null,
        country text not null,
        detected_country text,
+       method text not null default 'remote',
        updated_at timestamptz not null default now()
      )`,
   );
+  await sql.query(`alter table sale_delivery add column if not exists method text not null default 'remote'`);
 }
 
 async function readDelivery(sql: Sql, userId: string, saleId: string): Promise<DeliveryView | null> {
   await ensureDeliveryTable(sql);
   const rows = await sql.query<Row>(
-    `select recipient_name, phone, line1, line2, city, region, postal_code, country
+    `select recipient_name, phone, line1, line2, city, region, postal_code, country, method
        from sale_delivery where sale_id = $1 and user_id = $2`,
     [saleId, userId],
   );
@@ -314,6 +331,7 @@ async function readDelivery(sql: Sql, userId: string, saleId: string): Promise<D
   if (!row) return null;
   const country = String(row.country);
   return {
+    method: String(row.method) === "in_person" ? "in_person" : "remote",
     recipientName: String(row.recipient_name),
     phone: String(row.phone),
     line1: String(row.line1),

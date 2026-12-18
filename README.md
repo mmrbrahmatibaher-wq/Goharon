@@ -1,47 +1,143 @@
-# Goharon
+<p align="center">
+  <img src="docs/goharon-banner.png" alt="Goharon — Fine Jewelry Auctions" width="880">
+</p>
 
-Goharon is a jewellery auction house: timed lots, one desk account, a sandbox payment desk, and letters. It is not affiliated with any maker whose photographs are shown as reference.
+# گوهرون
 
-## Two editions, one repository
+**سایت آنلاین:** [https://goharon.grok.me](https://goharon.grok.me)
 
-| Branch | What the site contains |
+## تنها حساب
+
+هر دو نسخهٔ پروژه فقط یک کاربر می‌سازند و آن کاربر مدیر است.
+
+| | |
 |---|---|
-| [`main`](https://github.com/mmrbrahmatibaher-wq/Goharon) | This project **with** jewellery, watches, and open auctions |
-| [`without-jewelry`](https://github.com/mmrbrahmatibaher-wq/Goharon/tree/without-jewelry) | The same project **with no lots and no auctions** |
+| ایمیل | `goharon.team@gmail.com` |
+| رمز سایت | `goharon.team.2026` |
+| نقش | مدیر (`admin`) |
 
-The only difference is `WITH_COLLECTION` in [`src/lib/maison/edition.ts`](src/lib/maison/edition.ts). On `main` it is on, and the catalogue is installed. On `without-jewelry` it is off, and the sale room stays empty. Code, appearance, the administrator, and routes are otherwise the same.
+رمز را بدون فاصله بنویسید: بعد از نقطه، `team` می‌آید. این رمز ورود به وب‌سایت است، نه رمز صندوق جیمیل. اگر این حساب از قبل وجود داشته باشد، رمزش عوض نمی‌شود. ثبت‌نام عمومی هرگز نمی‌تواند یک مدیر بسازد.
+
+## این سایت چیست
+
+گوهرون یک خانهٔ حراج جواهر و ساعت است. قطعه برای مدت معین روی میز فروش می‌رود، پیشنهادها ثبت می‌شوند، با پایان زمان یک برنده مشخص می‌شود، و خریدار از میز پرداخت آزمایشی ادامه می‌دهد. نامهٔ ورود، برد، و نتیجهٔ بررسی حساب هم از همین خانه می‌رود.
+
+گوهرون سازندهٔ جواهراتی نیست که عکسشان به‌عنوان مرجع نشان داده می‌شود و به آن خانه‌ها وابسته نیست.
+
+## دو نسخه، یک مخزن
+
+| شاخه | چه چیزی داخل سایت است |
+|---|---|
+| [`main`](https://github.com/mmrbrahmatibaher-wq/Goharon) | همین پروژه **با** جواهرات، ساعت‌ها، عکس قطعه‌ها و مزایده‌های باز |
+| [`without-jewelry`](https://github.com/mmrbrahmatibaher-wq/Goharon/tree/without-jewelry) | همان پروژه **بدون هیچ محصول، عکس روی میز فروش، و بدون هیچ کاربر دیگری**. فقط همان مدیر |
+
+تنها تفاوت در [`src/lib/maison/edition.ts`](src/lib/maison/edition.ts) است. روی `main` مقدار `WITH_COLLECTION` روشن است و کاتالوگ نصب می‌شود. روی `without-jewelry` خاموش است و اتاق فروش خالی می‌ماند. ظاهر، مسیرها، مدیر، و بقیهٔ کد یکی است.
 
 ```bash
 git clone https://github.com/mmrbrahmatibaher-wq/Goharon.git
 cd Goharon
-git checkout main              # jewellery, watches, and auctions
-git checkout without-jewelry   # empty sale room
+git checkout main              # با جواهر، ساعت، عکس و مزایده
+git checkout without-jewelry   # فقط سایت و مدیر، بدون محصول
 ```
 
-## The only account
+## مدیر چه کارهایی می‌تواند بکند
 
-Both editions create one account, and that account is the administrator:
+با ایمیل و رمز بالا وارد شوید و به `/admin` بروید. فقط نقش `admin` این صفحه‌ها را می‌بیند.
 
-| | |
+| بخش | دسترسی |
 |---|---|
-| Email | `goharon.team@gmail.com` |
-| Site password | `goharon.team.2026` |
-| Role | Administrator (`admin`) |
+| میز | فعالیت اخیر، ظاهر سایت، بیلبوردهای صفحهٔ اول، مزایده‌های تمام‌شده |
+| نمای کلی | بازدیدها، دسته‌هایی که بیشتر دیده شده‌اند، تعداد قطعه‌های روی سایت |
+| درآمد | نمودار و دفتر هر ماه و هر سال، با مبلغ و تاریخ و ساعت |
+| درخواست حساب | دیدن درخواست‌های تازه‌ساخت، تأیید و باز کردن حساب، یا رد کردن |
+| حساب‌ها | پروندهٔ هر نفر: نام، تلفن، کشور، نشانی، کد پستی، نوع و شمارهٔ مدرک، عکس مدرک، سه اسکن چهره و نتیجه‌اش، تعلیق |
+| محصولات | افزودن قطعه، ویرایش، پنهان کردن، برگرداندن، برش عکس، فایل ویدیو یا لینک یوتیوب، اصالت و نام آزمایشگاه اگر وارد شده باشد |
+| مزایدهٔ تمام‌شده | تمدید قطعهٔ فروش‌نرفته با دقیقه، ساعت یا روز. عرضهٔ دوباره یک قطعهٔ تازه می‌سازد. بستن زودتر، با دلیل، در دفتر می‌ماند |
+| پیام‌ها | نامه‌های پشتیبانی مشتریان |
+| پرداخت آزمایشی | وضعیت پرداخت‌های میز آزمایشی |
+| ایمیل | وضعیت صف نامه‌های خانه |
 
-This is the password for the website, not the Gmail password. If the account already exists, its password is not replaced. Public sign-up can never create an administrator.
+تعلیق یک عضو، نشست او را همان لحظه می‌بندد. مدیر نمی‌تواند با ثبت‌نام عمومی ساخته شود.
 
-The password belongs to this GitHub snapshot. Change it inside the account before a public deployment, and keep `ADMIN_BOOTSTRAP_PASSWORD` only in the host secret store, never in git.
+## مشتری چه چیزهایی دارد
 
-## Run locally
+- صفحهٔ اول، دسته‌های جواهر، و دستهٔ ساعت
+- صفحهٔ هر قطعه با زمان باقی‌مانده. قیمت و ساعت بدون بارگذاری دوبارهٔ صفحه تازه می‌شوند و جای اسکرول تکان نمی‌خورد
+- پیشنهاد فقط وقتی ذخیره می‌شود که از پیشنهاد فعلی بالاتر باشد. پیشنهاد نامعتبر در تاریخچه نمی‌ماند
+- پیشنهاد در دقیقهٔ آخر، فروش را به تعداد محدود تمدید می‌کند
+- اگر پنجاه نفر یا بیشتر داخل یک مزایده باشند، هر نفر بین دو پیشنهاد ده ثانیه صبر می‌کند
+- با پایان زمان، برنده یک بار و در یک گام ثبت می‌شود
+- فهرست علاقه‌مندی
+- پشتیبانی از آیکون پایین صفحه
+- فراموشی رمز: یک کد شش‌رقمی، معتبر برای پانزده دقیقه، بعد رمز تازه
+- میز پرداخت آزمایشی: ویزا، مسترکارت، امریکن اکسپرس، پی‌پال، iDEAL، اپل‌پی یا گوگل‌پی. شمارهٔ کامل کارت هرگز جمع نمی‌شود
+- تحویل: یا تحویل حضوری، بدون نشانی و کد پستی، یا ارسال به نشانی کامل با کد پستی
+- در ساعت‌ها، فیلتر سنگ مخصوص جواهر نشان داده نمی‌شود
 
-Node 22. Install once.
+تا وقتی مدیر درخواست را تأیید نکرده، مشتری نمی‌تواند وارد شود.
+
+## لایه‌های امنیتی
+
+احراز هویت هنگام ساخت حساب یکی از این لایه‌هاست، نه تنها لایه.
+
+1. **من ربات نیستم.** ورود و ساخت حساب بدون تیک reCAPTCHA پذیرفته نمی‌شود. توکن روی سرور با گوگل چک می‌شود و داخل صفحه نمی‌ماند.
+2. **مدرک هویت.** کشور از یک فهرست مرتب، با نام انگلیسی و پرچم، انتخاب می‌شود. برای کشورهای اروپایی شماره و عکس کارت شناسایی لازم است. برای بقیه، شماره و عکس گذرنامه. قاب دوربین به نسبت همان مدرک برش می‌خورد. اگر نوشته خوانا نباشد، عکس دوباره گرفته می‌شود. اگر دستگاه دوربین نداشته باشد، لینک عکس به همان ایمیل می‌رود تا با گوشی گرفته شود.
+3. **سه اسکن چهره.** نیم‌رخ راست، روبه‌رو، نیم‌رخ چپ. مدل روی خود دستگاه باید صورت را دست‌کم ۸۵٪ یک انسان زنده ببیند و سن را حدود ۱۸ سال یا بیشتر برآورد کند. عکس ثابت، ماسک، یا بیش از یک چهره قبول نمی‌شود. اسکن‌ها و نتیجه روی درخواست حساب می‌مانند. این بررسی، احراز دولتی یا سرویس ابری آمازون نیست. مدیر قبل از باز کردن حساب خود عکس‌ها را می‌بیند.
+4. **تأیید مدیر.** حساب تازه در وضعیت بررسی می‌ماند. ورود تا تأیید یا رد بسته است.
+5. **رمز.** رمز با Better Auth هش می‌شود. رمز سادهٔ مدیر در این فایل، فقط برای همین نسخهٔ گیت‌هاب است. روی یک میزبان عمومی آن را از داخل حساب عوض کنید.
+6. **محدودیت تلاش.** درخواست‌های پشت‌سرهم برای ورود، نامه، و بارگذاری شمرده می‌شوند.
+7. **مرورگر.** سیاست محتوا (CSP)، ممنوعیت قاب شدن از سایت غریبه، و بستن دوربین به‌جز برای خود سایت.
+8. **دادهٔ مزایده.** پیشنهادها فقط اضافه‌شونده‌اند. برای هر قطعه یک فروش فعال نوشته می‌شود و بعد از ثبت پاک نمی‌شود. قطعهٔ تمام‌شده دوباره باز نمی‌شود. تمدید فقط برای قطعهٔ فروش‌نرفته‌ای است که پیشنهادی نگرفته. عرضهٔ دوباره شناسهٔ تازه می‌گیرد. پیشنهادهای هم‌زمان زیر قفل همان ردیف نوشته می‌شوند.
+9. **کارت بانکی.** شمارهٔ کامل کارت ذخیره نمی‌شود. اگر فیلد پر شود، فقط چهار رقم آخر می‌ماند.
+10. **نامه.** لینک داخل ایمیل از دامنهٔ رسمی ساخته می‌شود، نه از نشانی که مرورگر بفرستد. راز ارسال نامه، راز reCAPTCHA، و رمز جیمیل داخل این مخزن نیستند.
+
+## تکنولوژی
+
+همهٔ منطق برنامه با **TypeScript** نوشته شده. زبان‌ها بر اساس کاری که می‌کنند جدا شده‌اند، نه اینکه هر صفحه زبان دیگری داشته باشد.
+
+### فرانت‌اند — آنچه در مرورگر دیده می‌شود
+
+| زبان / ابزار | کار |
+|---|---|
+| TypeScript و TSX | صفحه‌ها، فرم ورود، کارت قطعه، میز مدیر، و منطق رابط |
+| React 19 | ساختن همان رابط و به‌روز کردنش بدون پرش صفحه |
+| Tailwind CSS | رنگ، فاصله، تایپ و چیدمان |
+| HTML | پوستهٔ سند و بدنهٔ نامه‌هایی که برای مشتری فرستاده می‌شود |
+| TanStack Router و TanStack Start | مسیرها (`/`, `/login`, `/admin`, `/pay/...`) و رندر اولیه روی سرور |
+
+### بک‌اند — آنچه روی سرور انجام می‌شود
+
+| زبان / ابزار | کار |
+|---|---|
+| TypeScript روی Node.js 22 | مزایده، حساب، نامه، پرداخت آزمایشی، احراز مدرک و چهره، و زمان‌بندی |
+| SQL | جدول‌ها، قفل پیشنهاد، و قاعده‌هایی که حتی با اشتباه کد هم نباید شکسته شوند |
+| PostgreSQL | پایگاه واقعی در نسخهٔ آنلاین. اگر روی کامپیوتر خودتان `DATABASE_URL` نباشد، PGLite در حافظه جایش را می‌گیرد و با بستن سرور پاک می‌شود |
+| Better Auth | ساخت حساب، ورود، نشست، و خروج |
+| Zod | بررسی ورودی هر تابع سرور قبل از رسیدن به پایگاه |
+| Vite | اجرای حالت توسعه و ساخت نسخهٔ انتشار |
+| Nitro | سرور نسخهٔ منتشرشده |
+
+نسخهٔ آنلاین روی [goharon.grok.me](https://goharon.grok.me) است. نامه‌ها از یک صف خارج می‌شوند: ورود، برد، از دست رفتن مهلت پرداخت، تأیید ایمیل، خوشامد، تأیید حساب، پرداخت، و کد بازیابی رمز. جزئیات در [`docs/MAIL.md`](docs/MAIL.md).
+
+## اجرا روی کامپیوتر خودتان
+
+Node.js 22 لازم است. یک بار نصب کنید، بعد سرور را روشن کنید.
 
 ```bash
+git clone https://github.com/mmrbrahmatibaher-wq/Goharon.git
+cd Goharon
+git checkout main
 npm install
 npm run dev
 ```
 
-The site is at `http://localhost:8080`. Without `DATABASE_URL` the database is in-memory PGLite and disappears when the server stops. For a durable database, copy `.env.example` to `.env.local`, set `DATABASE_URL`, then migrate.
+سایت روی `http://localhost:8080` باز می‌شود. برای نسخهٔ خالی، قبل از `npm install` این را بزنید:
+
+```bash
+git checkout without-jewelry
+```
+
+اگر پایگاه ماندگار می‌خواهید، `.env.example` را به `.env.local` کپی کنید، `DATABASE_URL` را بگذارید، و مهاجرت را اجرا کنید.
 
 ```bash
 cp .env.example .env.local
@@ -49,84 +145,37 @@ npm run db:migrate
 npm run dev
 ```
 
-## What the desk sees
+بعد با `goharon.team@gmail.com` و `goharon.team.2026` وارد شوید.
 
-Sign in with that email, then open `/admin`:
-
-- An overview of visits, the categories people look at most, and how many pieces are on the site
-- Revenue charts and a ledger: each month and each year, with amount, date, and time
-- Account applications: approved, waiting, and suspended. An account can be activated, suspended, or turned off
-- Pieces: add, hide, restore, extend the clock, crop a photograph, and attach a video file or a YouTube link
-- Support messages
-- Authenticity for each piece, including a laboratory when one was entered
-
-## What a bidder sees
-
-- A cinematic home page, categories, and a lot page with the time remaining
-- A bid must be higher than the current bid, and it is kept in the history. An invalid bid is not stored
-- A bid in the final minute extends the sale a limited number of times
-- When fifty or more people are in one auction, each person waits ten seconds between bids
-- When time runs out, the winner is recorded once, in one atomic step
-- Forgot password: a six-digit code, valid for fifteen minutes, then a new password
-- A sandbox payment desk. The buyer chooses Visa, Mastercard, American Express, PayPal, iDEAL, Apple Pay, or Google Pay. Card numbers are never collected
-- A watchlist, and support from the icon at the bottom of the page
-
-Prices and the clock update without reloading the page, and the scroll position stays where it was.
-
-## Mail
-
-Letters leave through an outbox: sign-in, a win, a missed payment window, email confirmation, welcome, account approval, payment, and the password-reset code. Sending is off unless the host configures it. See [`docs/MAIL.md`](docs/MAIL.md). SMTP and Apps Script secrets stay in the server environment. They are not in this repository.
-
-## Production
-
-| Variable | Required | Meaning |
-|---|---|---|
-| `DATABASE_URL` | yes | PostgreSQL. Production refuses to start without it |
-| `BETTER_AUTH_SECRET` | yes | 32 random bytes |
-| `PUBLIC_ORIGIN` | yes | The only origin used in email links |
-| `CRON_SECRET` | yes | Bearer token for `POST /api/cron/finalize` and `POST /api/cron/mail` |
-| `ADMIN_BOOTSTRAP_PASSWORD` | optional | When it is 14 characters or longer, the first start uses it instead of the password in this README |
-| `MAIL_TRANSPORT` | to send mail | Unset means nothing is sent |
-
-On Vercel, call both cron routes every minute with `Authorization: Bearer $CRON_SECRET`. On a long-running process, `SCHEDULER_INTERVAL_MS=15000` is enough. Each tick is locked and safe to repeat.
-
-## Tests
+## آزمون
 
 ```bash
 npm test
 npm run typecheck
 ```
 
-The integration suite needs its own database, and the database name must contain `test`:
+آزمون یکپارچه پایگاه جدا می‌خواهد و نام آن پایگاه باید `test` داشته باشد:
 
 ```bash
 TEST_DATABASE_URL=postgres://…/goharon_test npx vitest run
 ```
 
-## Code map
+## نقشهٔ کد
 
-| Path | Role |
+| مسیر | نقش |
 |---|---|
-| `src/routes` | Pages: home, auction, account, desk, payment, forgot password |
-| `src/lib/maison` | Auction logic, catalogue, mail, sandbox payment |
-| `src/lib/maison/edition.ts` | Whether this checkout installs the catalogue |
-| `src/lib/maison/catalog30.server.ts` | Jewellery and watches installed on `main` |
-| `migrations` | Database schema, in numeric order |
-| `public/maison` | Piece photographs |
-| `docs` | Mail, migrations, restore |
+| `src/routes` | صفحه‌ها: خانه، مزایده، حساب، میز مدیر، پرداخت، فراموشی رمز، اسکن چهره، عکس مدرک |
+| `src/lib/maison` | منطق حراج، کاتالوگ، نامه، پرداخت آزمایشی، احراز |
+| `src/lib/maison/edition.ts` | اینکه این نسخه کاتالوگ را نصب کند یا اتاق فروش خالی بماند |
+| `src/lib/maison/catalog30.server.ts` | جواهرها و ساعت‌هایی که فقط روی `main` نصب می‌شوند |
+| `src/components` | فرم‌ها، پوسته، دوربین مدرک، اسکن چهره |
+| `migrations` | طرح پایگاه، به ترتیب شماره |
+| `public/maison` | عکس قطعه‌ها |
+| `docs` | نامه، مهاجرت، بازیابی، و تصویر بالای همین صفحه |
 
-## Auction rules locked in the database
+## چه چیزهایی داخل گیت نیست
 
-- A lot has one active sale, and that record is not deleted after it is written
-- Bids are append-only
-- A finished lot is not reopened. Extend works only for an unsold lot that never received a bid. A relist creates a new lot id
-- Simultaneous bids are written in one statement, under the lock on that row
-
-## What is not in git
-
-- `.env`, `.env.local`, and any secret
-- The Gmail password, the Apps Script secret, and the reCAPTCHA secret
-- Card numbers. The legacy column is dropped by the purge migration
+- `.env` و `.env.local` و هر راز
+- رمز جیمیل، راز Apps Script، و راز reCAPTCHA
+- شمارهٔ کارت. ستون قدیمی با مهاجرت پاکسازی حذف شده است
 - `node_modules`
-
-Photographs are reference images from the maker’s pages. Goharon is not the maker and is not affiliated with the maker.

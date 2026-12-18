@@ -175,6 +175,18 @@ export async function finalizeDue(opts: { force?: boolean; limit?: number } = {}
       }
     }
     await processForfeits(sql);
+    try {
+      const { runMailWorker } = await import("./mail/outbox.server");
+      await runMailWorker({ limit: 8 });
+    } catch (err) {
+      console.error(
+        JSON.stringify({
+          level: "error",
+          event: "mail.flush_failed",
+          message: err instanceof Error ? err.message : "flush failed",
+        }),
+      );
+    }
     return n;
   })();
   throttle.__goharonFinalizing__ = job;
@@ -263,8 +275,8 @@ export type LifecycleResult<T> = { ok: true; data: T } | { ok: false; error: str
 
 export function spanHours(amount: number, unit: string): number | null {
   if (!Number.isFinite(amount) || !Number.isInteger(amount) || amount < 1) return null;
-  const hours = unit === "days" ? amount * 24 : unit === "hours" ? amount : NaN;
-  if (!Number.isFinite(hours) || hours > MAX_EXTEND_HOURS) return null;
+  const hours = unit === "days" ? amount * 24 : unit === "hours" ? amount : unit === "minutes" ? amount / 60 : NaN;
+  if (!Number.isFinite(hours) || hours <= 0 || hours > MAX_EXTEND_HOURS) return null;
   return hours;
 }
 
@@ -295,11 +307,12 @@ export async function extendUnsold(
       };
     }
     await tx.query(`select set_config('goharon.lifecycle', 'extend-unsold', true)`);
+    const minutes = Math.max(1, Math.round(hours * 60));
     const updated = await tx.query<{ ends_at: unknown }>(
-      `update lots set ends_at = now() + ($2::int * interval '1 hour'), finalized_at = null, outcome = null,
+      `update lots set ends_at = now() + ($2::int * interval '1 minute'), finalized_at = null, outcome = null,
               extend_count = extend_count + 1, snipe_extensions = 0
         where id = $1 returning ends_at`,
-      [lotId, hours],
+      [lotId, minutes],
     );
     const endsAt = new Date(
       String(
@@ -313,7 +326,7 @@ export async function extendUnsold(
       actor,
       "lot.extend",
       lotId,
-      `${hours} hours`,
+      `${minutes} minutes`,
       { endsAt: lot.ends_at, outcome: lot.outcome },
       { endsAt },
     );
