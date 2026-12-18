@@ -19,21 +19,27 @@ async function gate(request: Request, raw: string): Promise<{ request: Request }
   const signingIn = path.endsWith("/sign-in/email");
   const signingUp = path.endsWith("/sign-up/email");
   if (!signingIn && !signingUp) return { request: rebuild(request, raw) };
-  if (request.headers.get("x-goharon-human") !== "1") {
-    return { error: "Confirm you are not a robot." };
-  }
-  const { verifyTurnstile } = await import("@/lib/maison/turnstile.server");
-  const ok = await verifyTurnstile(
-    request.headers.get("x-goharon-recaptcha") || request.headers.get("x-goharon-turnstile"),
-    request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for"),
-  );
-  if (!ok) return { error: "Confirm you are not a robot." };
   let data: Record<string, unknown>;
   try {
     data = JSON.parse(raw) as Record<string, unknown>;
   } catch {
     return { error: "Enter a valid email address." };
   }
+  const headerToken = request.headers.get("x-goharon-recaptcha") || request.headers.get("x-goharon-turnstile") || "";
+  const bodyToken = typeof data.recaptchaToken === "string" ? data.recaptchaToken : "";
+  const token = (bodyToken || headerToken).trim();
+  delete data.recaptchaToken;
+  // The checkbox token travels in the JSON body. A proxy that drops the
+  // custom header must not turn a real tick into a robot error.
+  const markedHuman = request.headers.get("x-goharon-human") === "1" || bodyToken.trim().length >= 20;
+  if (!markedHuman || !token) {
+    return { error: "Confirm you are not a robot." };
+  }
+  const { verifyTurnstile } = await import("@/lib/maison/turnstile.server");
+  // Do not send the proxy IP. Google rejects a valid tick when remoteip
+  // does not match the browser that solved the checkbox.
+  const ok = await verifyTurnstile(token, null);
+  if (!ok) return { error: "Confirm you are not a robot." };
   let email = String(data.email ?? "").trim().toLowerCase();
   if (signingIn && (email === "goharon" || email === "goharon.team")) email = DESK_EMAIL;
   if (!emailShape(email)) return { error: "Enter a valid email address." };

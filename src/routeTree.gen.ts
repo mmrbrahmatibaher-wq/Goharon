@@ -12,10 +12,12 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as AuctionsRouteImport } from './routes/auctions'
+import { Route as CaptureDocRouteImport } from './routes/capture-doc'
 import { Route as ForgotRouteImport } from './routes/forgot'
 import { Route as GuideRouteImport } from './routes/guide'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
+import { Route as VerifyFaceRouteImport } from './routes/verify-face'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminApplicationsRouteImport } from './routes/admin/applications'
 import { Route as AdminCatalogRouteImport } from './routes/admin/catalog'
@@ -25,6 +27,7 @@ import { Route as AdminOverviewRouteImport } from './routes/admin/overview'
 import { Route as AdminPaymentsRouteImport } from './routes/admin/payments'
 import { Route as AdminRevenueRouteImport } from './routes/admin/revenue'
 import { Route as AdminUsersRouteImport } from './routes/admin/users'
+import { Route as ApiIdentityPhotoRouteImport } from './routes/api/identity-photo'
 import { Route as ApiMediaRouteImport } from './routes/api/media'
 import { Route as JewelryIndexRouteImport } from './routes/jewelry/index'
 import { Route as JewelryCategoryRouteImport } from './routes/jewelry/$category'
@@ -36,6 +39,9 @@ import { Route as AdminUsersIdRouteImport } from './routes/admin/users/$id'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiCronFinalizeRouteImport } from './routes/api/cron/finalize'
 import { Route as ApiCronMailRouteImport } from './routes/api/cron/mail'
+import { Route as ApiIdentityDocLinkRouteImport } from './routes/api/identity/doc-link'
+import { Route as ApiIdentityDocumentRouteImport } from './routes/api/identity/document'
+import { Route as ApiIdentityFaceRouteImport } from './routes/api/identity/face'
 import { Route as PayIdMMethodRouteImport } from './routes/pay/$id/m/$method'
 import { Route as MediaLegacyLotFieldIdxRouteImport } from './routes/media/legacy/$lot/$field/$idx'
 
@@ -52,6 +58,11 @@ const AccountRoute = AccountRouteImport.update({
 const AuctionsRoute = AuctionsRouteImport.update({
   id: '/auctions',
   path: '/auctions',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CaptureDocRoute = CaptureDocRouteImport.update({
+  id: '/capture-doc',
+  path: '/capture-doc',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ForgotRoute = ForgotRouteImport.update({
@@ -72,6 +83,11 @@ const LoginRoute = LoginRouteImport.update({
 const VerifyEmailRoute = VerifyEmailRouteImport.update({
   id: '/verify-email',
   path: '/verify-email',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VerifyFaceRoute = VerifyFaceRouteImport.update({
+  id: '/verify-face',
+  path: '/verify-face',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
@@ -117,6 +133,11 @@ const AdminRevenueRoute = AdminRevenueRouteImport.update({
 const AdminUsersRoute = AdminUsersRouteImport.update({
   id: '/admin/users',
   path: '/admin/users',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiIdentityPhotoRoute = ApiIdentityPhotoRouteImport.update({
+  id: '/api/identity-photo',
+  path: '/api/identity-photo',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiMediaRoute = ApiMediaRouteImport.update({
@@ -174,6 +195,21 @@ const ApiCronMailRoute = ApiCronMailRouteImport.update({
   path: '/api/cron/mail',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiIdentityDocLinkRoute = ApiIdentityDocLinkRouteImport.update({
+  id: '/api/identity/doc-link',
+  path: '/api/identity/doc-link',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiIdentityDocumentRoute = ApiIdentityDocumentRouteImport.update({
+  id: '/api/identity/document',
+  path: '/api/identity/document',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiIdentityFaceRoute = ApiIdentityFaceRouteImport.update({
+  id: '/api/identity/face',
+  path: '/api/identity/face',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PayIdMMethodRoute = PayIdMMethodRouteImport.update({
   id: '/m/$method',
   path: '/m/$method',
@@ -189,10 +225,12 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/auctions': typeof AuctionsRoute
+  '/capture-doc': typeof CaptureDocRoute
   '/forgot': typeof ForgotRoute
   '/guide': typeof GuideRoute
   '/login': typeof LoginRoute
   '/verify-email': typeof VerifyEmailRoute
+  '/verify-face': typeof VerifyFaceRoute
   '/admin/applications': typeof AdminApplicationsRoute
   '/admin/catalog': typeof AdminCatalogRoute
   '/admin/messages': typeof AdminMessagesRoute
@@ -201,6 +239,7 @@ export interface FileRoutesByFullPath {
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/revenue': typeof AdminRevenueRoute
   '/admin/users': typeof AdminUsersRouteWithChildren
+  '/api/identity-photo': typeof ApiIdentityPhotoRoute
   '/api/media': typeof ApiMediaRoute
   '/jewelry/$category': typeof JewelryCategoryRoute
   '/lots/$slug': typeof LotsSlugRoute
@@ -213,6 +252,9 @@ export interface FileRoutesByFullPath {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/finalize': typeof ApiCronFinalizeRoute
   '/api/cron/mail': typeof ApiCronMailRoute
+  '/api/identity/doc-link': typeof ApiIdentityDocLinkRoute
+  '/api/identity/document': typeof ApiIdentityDocumentRoute
+  '/api/identity/face': typeof ApiIdentityFaceRoute
   '/pay/$id/m/$method': typeof PayIdMMethodRoute
   '/media/legacy/$lot/$field/$idx': typeof MediaLegacyLotFieldIdxRoute
 }
@@ -220,10 +262,12 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/auctions': typeof AuctionsRoute
+  '/capture-doc': typeof CaptureDocRoute
   '/forgot': typeof ForgotRoute
   '/guide': typeof GuideRoute
   '/login': typeof LoginRoute
   '/verify-email': typeof VerifyEmailRoute
+  '/verify-face': typeof VerifyFaceRoute
   '/admin/applications': typeof AdminApplicationsRoute
   '/admin/catalog': typeof AdminCatalogRoute
   '/admin/messages': typeof AdminMessagesRoute
@@ -232,6 +276,7 @@ export interface FileRoutesByTo {
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/revenue': typeof AdminRevenueRoute
   '/admin/users': typeof AdminUsersRouteWithChildren
+  '/api/identity-photo': typeof ApiIdentityPhotoRoute
   '/api/media': typeof ApiMediaRoute
   '/jewelry/$category': typeof JewelryCategoryRoute
   '/lots/$slug': typeof LotsSlugRoute
@@ -244,6 +289,9 @@ export interface FileRoutesByTo {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/finalize': typeof ApiCronFinalizeRoute
   '/api/cron/mail': typeof ApiCronMailRoute
+  '/api/identity/doc-link': typeof ApiIdentityDocLinkRoute
+  '/api/identity/document': typeof ApiIdentityDocumentRoute
+  '/api/identity/face': typeof ApiIdentityFaceRoute
   '/pay/$id/m/$method': typeof PayIdMMethodRoute
   '/media/legacy/$lot/$field/$idx': typeof MediaLegacyLotFieldIdxRoute
 }
@@ -252,10 +300,12 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/auctions': typeof AuctionsRoute
+  '/capture-doc': typeof CaptureDocRoute
   '/forgot': typeof ForgotRoute
   '/guide': typeof GuideRoute
   '/login': typeof LoginRoute
   '/verify-email': typeof VerifyEmailRoute
+  '/verify-face': typeof VerifyFaceRoute
   '/admin/applications': typeof AdminApplicationsRoute
   '/admin/catalog': typeof AdminCatalogRoute
   '/admin/messages': typeof AdminMessagesRoute
@@ -264,6 +314,7 @@ export interface FileRoutesById {
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/revenue': typeof AdminRevenueRoute
   '/admin/users': typeof AdminUsersRouteWithChildren
+  '/api/identity-photo': typeof ApiIdentityPhotoRoute
   '/api/media': typeof ApiMediaRoute
   '/jewelry/$category': typeof JewelryCategoryRoute
   '/lots/$slug': typeof LotsSlugRoute
@@ -276,6 +327,9 @@ export interface FileRoutesById {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/finalize': typeof ApiCronFinalizeRoute
   '/api/cron/mail': typeof ApiCronMailRoute
+  '/api/identity/doc-link': typeof ApiIdentityDocLinkRoute
+  '/api/identity/document': typeof ApiIdentityDocumentRoute
+  '/api/identity/face': typeof ApiIdentityFaceRoute
   '/pay/$id/m/$method': typeof PayIdMMethodRoute
   '/media/legacy/$lot/$field/$idx': typeof MediaLegacyLotFieldIdxRoute
 }
@@ -285,10 +339,12 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/auctions'
+    | '/capture-doc'
     | '/forgot'
     | '/guide'
     | '/login'
     | '/verify-email'
+    | '/verify-face'
     | '/admin/applications'
     | '/admin/catalog'
     | '/admin/messages'
@@ -297,6 +353,7 @@ export interface FileRouteTypes {
     | '/admin/payments'
     | '/admin/revenue'
     | '/admin/users'
+    | '/api/identity-photo'
     | '/api/media'
     | '/jewelry/$category'
     | '/lots/$slug'
@@ -309,6 +366,9 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/cron/finalize'
     | '/api/cron/mail'
+    | '/api/identity/doc-link'
+    | '/api/identity/document'
+    | '/api/identity/face'
     | '/pay/$id/m/$method'
     | '/media/legacy/$lot/$field/$idx'
   fileRoutesByTo: FileRoutesByTo
@@ -316,10 +376,12 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/auctions'
+    | '/capture-doc'
     | '/forgot'
     | '/guide'
     | '/login'
     | '/verify-email'
+    | '/verify-face'
     | '/admin/applications'
     | '/admin/catalog'
     | '/admin/messages'
@@ -328,6 +390,7 @@ export interface FileRouteTypes {
     | '/admin/payments'
     | '/admin/revenue'
     | '/admin/users'
+    | '/api/identity-photo'
     | '/api/media'
     | '/jewelry/$category'
     | '/lots/$slug'
@@ -340,6 +403,9 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/cron/finalize'
     | '/api/cron/mail'
+    | '/api/identity/doc-link'
+    | '/api/identity/document'
+    | '/api/identity/face'
     | '/pay/$id/m/$method'
     | '/media/legacy/$lot/$field/$idx'
   id:
@@ -347,10 +413,12 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/auctions'
+    | '/capture-doc'
     | '/forgot'
     | '/guide'
     | '/login'
     | '/verify-email'
+    | '/verify-face'
     | '/admin/applications'
     | '/admin/catalog'
     | '/admin/messages'
@@ -359,6 +427,7 @@ export interface FileRouteTypes {
     | '/admin/payments'
     | '/admin/revenue'
     | '/admin/users'
+    | '/api/identity-photo'
     | '/api/media'
     | '/jewelry/$category'
     | '/lots/$slug'
@@ -371,6 +440,9 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/cron/finalize'
     | '/api/cron/mail'
+    | '/api/identity/doc-link'
+    | '/api/identity/document'
+    | '/api/identity/face'
     | '/pay/$id/m/$method'
     | '/media/legacy/$lot/$field/$idx'
   fileRoutesById: FileRoutesById
@@ -379,10 +451,12 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountRoute: typeof AccountRoute
   AuctionsRoute: typeof AuctionsRoute
+  CaptureDocRoute: typeof CaptureDocRoute
   ForgotRoute: typeof ForgotRoute
   GuideRoute: typeof GuideRoute
   LoginRoute: typeof LoginRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
+  VerifyFaceRoute: typeof VerifyFaceRoute
   AdminApplicationsRoute: typeof AdminApplicationsRoute
   AdminCatalogRoute: typeof AdminCatalogRoute
   AdminMessagesRoute: typeof AdminMessagesRoute
@@ -391,6 +465,7 @@ export interface RootRouteChildren {
   AdminPaymentsRoute: typeof AdminPaymentsRoute
   AdminRevenueRoute: typeof AdminRevenueRoute
   AdminUsersRoute: typeof AdminUsersRouteWithChildren
+  ApiIdentityPhotoRoute: typeof ApiIdentityPhotoRoute
   ApiMediaRoute: typeof ApiMediaRoute
   JewelryCategoryRoute: typeof JewelryCategoryRoute
   LotsSlugRoute: typeof LotsSlugRoute
@@ -402,6 +477,9 @@ export interface RootRouteChildren {
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiCronFinalizeRoute: typeof ApiCronFinalizeRoute
   ApiCronMailRoute: typeof ApiCronMailRoute
+  ApiIdentityDocLinkRoute: typeof ApiIdentityDocLinkRoute
+  ApiIdentityDocumentRoute: typeof ApiIdentityDocumentRoute
+  ApiIdentityFaceRoute: typeof ApiIdentityFaceRoute
   MediaLegacyLotFieldIdxRoute: typeof MediaLegacyLotFieldIdxRoute
 }
 
@@ -426,6 +504,13 @@ declare module '@tanstack/react-router' {
       path: '/auctions'
       fullPath: '/auctions'
       preLoaderRoute: typeof AuctionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/capture-doc': {
+      id: '/capture-doc'
+      path: '/capture-doc'
+      fullPath: '/capture-doc'
+      preLoaderRoute: typeof CaptureDocRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/forgot': {
@@ -454,6 +539,13 @@ declare module '@tanstack/react-router' {
       path: '/verify-email'
       fullPath: '/verify-email'
       preLoaderRoute: typeof VerifyEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/verify-face': {
+      id: '/verify-face'
+      path: '/verify-face'
+      fullPath: '/verify-face'
+      preLoaderRoute: typeof VerifyFaceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/': {
@@ -517,6 +609,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/users'
       fullPath: '/admin/users'
       preLoaderRoute: typeof AdminUsersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/identity-photo': {
+      id: '/api/identity-photo'
+      path: '/api/identity-photo'
+      fullPath: '/api/identity-photo'
+      preLoaderRoute: typeof ApiIdentityPhotoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/media': {
@@ -596,6 +695,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCronMailRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/identity/doc-link': {
+      id: '/api/identity/doc-link'
+      path: '/api/identity/doc-link'
+      fullPath: '/api/identity/doc-link'
+      preLoaderRoute: typeof ApiIdentityDocLinkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/identity/document': {
+      id: '/api/identity/document'
+      path: '/api/identity/document'
+      fullPath: '/api/identity/document'
+      preLoaderRoute: typeof ApiIdentityDocumentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/identity/face': {
+      id: '/api/identity/face'
+      path: '/api/identity/face'
+      fullPath: '/api/identity/face'
+      preLoaderRoute: typeof ApiIdentityFaceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pay/$id/m/$method': {
       id: '/pay/$id/m/$method'
       path: '/m/$method'
@@ -639,10 +759,12 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountRoute: AccountRoute,
   AuctionsRoute: AuctionsRoute,
+  CaptureDocRoute: CaptureDocRoute,
   ForgotRoute: ForgotRoute,
   GuideRoute: GuideRoute,
   LoginRoute: LoginRoute,
   VerifyEmailRoute: VerifyEmailRoute,
+  VerifyFaceRoute: VerifyFaceRoute,
   AdminApplicationsRoute: AdminApplicationsRoute,
   AdminCatalogRoute: AdminCatalogRoute,
   AdminMessagesRoute: AdminMessagesRoute,
@@ -651,6 +773,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminPaymentsRoute: AdminPaymentsRoute,
   AdminRevenueRoute: AdminRevenueRoute,
   AdminUsersRoute: AdminUsersRouteWithChildren,
+  ApiIdentityPhotoRoute: ApiIdentityPhotoRoute,
   ApiMediaRoute: ApiMediaRoute,
   JewelryCategoryRoute: JewelryCategoryRoute,
   LotsSlugRoute: LotsSlugRoute,
@@ -662,6 +785,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiCronFinalizeRoute: ApiCronFinalizeRoute,
   ApiCronMailRoute: ApiCronMailRoute,
+  ApiIdentityDocLinkRoute: ApiIdentityDocLinkRoute,
+  ApiIdentityDocumentRoute: ApiIdentityDocumentRoute,
+  ApiIdentityFaceRoute: ApiIdentityFaceRoute,
   MediaLegacyLotFieldIdxRoute: MediaLegacyLotFieldIdxRoute,
 }
 export const routeTree = rootRouteImport

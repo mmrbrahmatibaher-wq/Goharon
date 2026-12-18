@@ -12,10 +12,10 @@ export const SERVER_FN_BODY_LIMIT = 256 * 1024;
  *  @param {string} [nonce] */
 export function securityHeaders(env = process.env, nonce) {
   const ancestors = (env.FRAME_ANCESTORS || "'self'").trim();
-  const extraScript = `${String(env.VITE_GROK_EXTENSIONS ?? "").trim() !== "0" ? " https://grok.com" : ""} https://challenges.cloudflare.com https://www.google.com https://www.gstatic.com`;
+  const extraScript = `${String(env.VITE_GROK_EXTENSIONS ?? "").trim() !== "0" ? " https://grok.com" : ""} https://challenges.cloudflare.com https://www.google.com https://www.gstatic.com https://cdn.jsdelivr.net`;
   const scriptSrc = nonce
-    ? `script-src 'self' 'nonce-${nonce}' https://www.youtube.com https://www.youtube-nocookie.com${extraScript}`
-    : `script-src 'self' 'unsafe-inline' https://www.youtube.com https://www.youtube-nocookie.com${extraScript}`;
+    ? `script-src 'self' 'nonce-${nonce}' 'wasm-unsafe-eval' https://www.youtube.com https://www.youtube-nocookie.com${extraScript}`
+    : `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.youtube.com https://www.youtube-nocookie.com${extraScript}`;
   const csp = [
     "default-src 'self'",
     scriptSrc,
@@ -25,7 +25,7 @@ export function securityHeaders(env = process.env, nonce) {
     "media-src 'self' blob:",
     // Maison films on lot pages. Parent page only frames YouTube; the player stays on youtube-nocookie.
     `frame-src https://www.youtube-nocookie.com https://www.youtube.com https://challenges.cloudflare.com https://www.google.com`,
-    "connect-src 'self' https://challenges.cloudflare.com https://www.google.com",
+    "connect-src 'self' https://challenges.cloudflare.com https://www.google.com https://www.gstatic.com https://cdn.jsdelivr.net",
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",
@@ -36,7 +36,7 @@ export function securityHeaders(env = process.env, nonce) {
     "content-security-policy": csp,
     "x-content-type-options": "nosniff",
     "referrer-policy": "strict-origin-when-cross-origin",
-    "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=(), compute-pressure=*",
+    "permissions-policy": "camera=(self), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=(), compute-pressure=*",
     "cross-origin-opener-policy": "same-origin-allow-popups",
     ...(ancestors === "'none'" ? { "x-frame-options": "DENY" } : ancestors === "'self'" ? { "x-frame-options": "SAMEORIGIN" } : {}),
   };

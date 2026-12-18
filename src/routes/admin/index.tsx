@@ -474,12 +474,13 @@ function EndedSale({
   onError: (message: string) => void;
 }) {
   const [amount, setAmount] = useState("24");
-  const [unit, setUnit] = useState<"hours" | "days">("hours");
+  const [unit, setUnit] = useState<"minutes" | "hours" | "days">("hours");
   const [busy, setBusy] = useState(false);
   const finalized = Boolean(lot.finalizedAt);
   const canExtend = finalized && lot.phase === "unsold" && lot.realBidCount === 0;
   const span = { id: lot.id, amount: Number(amount), unit };
-  const valid = Number.isInteger(span.amount) && span.amount >= 1 && span.amount <= (unit === "days" ? 90 : 2160);
+  const cap = unit === "days" ? 90 : unit === "hours" ? 2160 : 90 * 24 * 60;
+  const valid = Number.isInteger(span.amount) && span.amount >= 1 && span.amount <= cap;
 
   async function act(run: () => Promise<{ ok: boolean; error?: string }>) {
     setBusy(true);
@@ -521,7 +522,8 @@ function EndedSale({
         </label>
         <label className="text-xs text-muted">
           Unit
-          <select className={`${controlClass} mt-1`} value={unit} onChange={(event) => setUnit(event.target.value as "hours" | "days")}>
+          <select className={`${controlClass} mt-1`} value={unit} onChange={(event) => setUnit(event.target.value as "minutes" | "hours" | "days")}>
+            <option value="minutes">minutes</option>
             <option value="hours">hours</option>
             <option value="days">days</option>
           </select>
