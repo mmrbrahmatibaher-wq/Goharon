@@ -75,12 +75,11 @@ function asPose(value: unknown): Pose | null {
   return value === "right" || value === "front" || value === "left" ? value : null;
 }
 
-export async function storeFace(
+function readFaceSubmission(
   body: unknown,
-): Promise<{ ok: true; id: string; human: number; age: number } | { ok: false; error: string; status: number }> {
-  if (!(await allowRate("identity:face", 40, 10 * 60 * 1000))) {
-    return { ok: false, error: "Too many face checks. Wait a few minutes.", status: 429 };
-  }
+):
+  | { ok: true; images: Record<Pose, string>; human: number; age: number }
+  | { ok: false; error: string; status: number } {
   const framesIn =
     body && typeof body === "object" && Array.isArray((body as { frames?: unknown }).frames)
       ? (body as { frames: unknown[] }).frames
@@ -113,6 +112,17 @@ export async function storeFace(
   }
   const verdict = trioAccepted(frames);
   if (!verdict.ok) return { ok: false, error: verdict.error, status: 400 };
+  return { ok: true, images, human: verdict.human, age: verdict.age };
+}
+
+export async function storeFace(
+  body: unknown,
+): Promise<{ ok: true; id: string; human: number; age: number } | { ok: false; error: string; status: number }> {
+  if (!(await allowRate("identity:face", 40, 10 * 60 * 1000))) {
+    return { ok: false, error: "Too many face checks. Wait a few minutes.", status: 429 };
+  }
+  const parsed = readFaceSubmission(body);
+  if (!parsed.ok) return parsed;
   await ensureIdentityStore();
   const sql = await getSql();
   const id = randomUUID();
@@ -122,15 +132,15 @@ export async function storeFace(
      values ($1, 'face', 'passed', $2, $3, $4, $5, $6, $7, now() + interval '6 hours')`,
     [
       id,
-      verdict.human,
-      verdict.age,
-      images.right,
-      images.front,
-      images.left,
-      `on-device antispoof ${verdict.human} age ${verdict.age}`,
+      parsed.human,
+      parsed.age,
+      parsed.images.right,
+      parsed.images.front,
+      parsed.images.left,
+      `on-device antispoof ${parsed.human} age ${parsed.age}`,
     ],
   );
-  return { ok: true, id, human: verdict.human, age: verdict.age };
+  return { ok: true, id, human: parsed.human, age: parsed.age };
 }
 
 export async function storeDocument(
@@ -155,6 +165,7 @@ export async function storeDocument(
 export async function createDocLink(
   email: string,
   kind: ScanKind,
+  originHint?: string | null,
 ): Promise<{ ok: true; token: string } | { ok: false; error: string; status: number }> {
   const to = email.trim().toLowerCase();
   if (!emailShape(to)) return { ok: false, error: "Enter a valid email address.", status: 400 };
@@ -172,7 +183,7 @@ export async function createDocLink(
   );
   let origin = "";
   try {
-    origin = canonicalOrigin();
+    origin = linkOrigin(originHint);
   } catch {
     return { ok: false, error: "The house could not build the phone link.", status: 500 };
   }
@@ -211,7 +222,27 @@ export async function pollDocLink(
   return { ok: true, ready: false, kind };
 }
 
-export class IdentityClaimError extends Error {}
+function linkOrigin(hint?: string | null): string {
+  const raw = (hint ?? "").trim();
+  if (raw) {
+    try {
+      const url = new URL(raw);
+      const host = url.hostname.toLowerCase();
+      const trusted =
+        host === "localhost" ||
+        host === "127.0.0.1" ||
+        host === "grok.me" ||
+        host.endsWith(".grok.me") ||
+        host === "grok-sandbox.com" ||
+        host.endsWith(".grok-sandbox.com");
+      const loopback = host === "localhost" || host === "127.0.0.1";
+      if (trusted && (url.protocol === "https:" || (url.protocol === "http:" && loopback))) return url.origin;
+    } catch {
+      /* fall through */
+    }
+  }
+  return canonicalOrigin();
+}
 
 export async function completeDocLink(
   token: string,
@@ -232,6 +263,103 @@ export async function completeDocLink(
   if (!rows[0]) return { ok: false, error: "This link has expired or was already used.", status: 404 };
   return { ok: true, id: rows[0].id };
 }
+
+export async function createFaceLink(
+  email: string,
+  originHint?: string | null,
+): Promise<{ ok: true; token: string } | { ok: false; error: string; status: number }> {
+  const to = email.trim().toLowerCase();
+  if (!emailShape(to)) return { ok: false, error: "Enter a valid email address.", status: 400 };
+  if (!(await allowRate(`facelink:${to}`, 4, 60 * 60 * 1000))) {
+    return { ok: false, error: "Too many camera links. Wait an hour, then try again.", status: 429 };
+  }
+  await ensureIdentityStore();
+  const token = randomBytes(32).toString("base64url");
+  const sql = await getSql();
+  const id = randomUUID();
+  await sql.query(
+    `insert into identity_captures (id, kind, status, email, token_hash, detail, expires_at)
+     values ($1, 'face', 'pending_link', $2, $3, 'phone link', now() + interval '30 minutes')`,
+    [id, to, hashToken(token)],
+  );
+  let origin = "";
+  try {
+    origin = linkOrigin(originHint);
+  } catch {
+    return { ok: false, error: "The house could not build the phone link.", status: 500 };
+  }
+  const href = `${origin}/capture-face?token=${encodeURIComponent(token)}`;
+  const sent = await sendMail({
+    id,
+    kind: "verify",
+    to,
+    subject: "Scan your face",
+    text: `Open this link on your phone and scan your face: right side, then front, then left side. The link works for 30 minutes.\n${href}\nIf you did not ask for this, ignore the email.\n`,
+    html: `<p style="font-family:Georgia,serif;font-size:16px;color:#171714">Open this link on your phone and scan your face. Right side, then front, then left side.</p><p><a href="${esc(href)}">Open the camera</a></p><p style="color:#6f6a60;font-size:13px">The link works for 30 minutes. If you did not ask for this, ignore the email.</p>`,
+  });
+  if (!sent.ok) {
+    await sql.query(`delete from identity_captures where id = $1 and status = 'pending_link'`, [id]);
+    return { ok: false, error: "The camera link could not be emailed. Try again in a moment.", status: 502 };
+  }
+  return { ok: true, token };
+}
+
+export async function pollFaceLink(
+  token: string,
+): Promise<{ ok: true; ready: boolean; id?: string; human?: number; age?: number } | { ok: false; error: string; status: number }> {
+  if (!token || token.length < 20 || token.length > 200) return { ok: false, error: "This link is not valid.", status: 400 };
+  await ensureIdentityStore();
+  const sql = await getSql();
+  const rows = await sql.query<{ id: string; status: string; human_score: string | null; age_estimate: string | null }>(
+    `select id, status, human_score, age_estimate from identity_captures
+      where token_hash = $1 and kind = 'face' and expires_at > now()`,
+    [hashToken(token)],
+  );
+  const row = rows[0];
+  if (!row) return { ok: false, error: "This link has expired. Ask for a new one.", status: 404 };
+  if (row.status === "passed") {
+    return {
+      ok: true,
+      ready: true,
+      id: row.id,
+      human: Number(row.human_score),
+      age: Number(row.age_estimate),
+    };
+  }
+  return { ok: true, ready: false };
+}
+
+export async function completeFaceLink(
+  token: string,
+  body: unknown,
+): Promise<{ ok: true; id: string; human: number; age: number } | { ok: false; error: string; status: number }> {
+  if (!token || token.length < 20 || token.length > 200) return { ok: false, error: "This link is not valid.", status: 400 };
+  const parsed = readFaceSubmission(body);
+  if (!parsed.ok) return parsed;
+  await ensureIdentityStore();
+  const sql = await getSql();
+  const rows = await sql.query<{ id: string }>(
+    `update identity_captures
+        set status = 'passed', human_score = $2, age_estimate = $3,
+            image_right = $4, image_front = $5, image_left = $6,
+            detail = $7, expires_at = now() + interval '6 hours'
+      where token_hash = $1 and kind = 'face' and status = 'pending_link' and expires_at > now()
+      returning id`,
+    [
+      hashToken(token),
+      parsed.human,
+      parsed.age,
+      parsed.images.right,
+      parsed.images.front,
+      parsed.images.left,
+      `phone antispoof ${parsed.human} age ${parsed.age}`,
+    ],
+  );
+  if (!rows[0]) return { ok: false, error: "This link has expired or was already used.", status: 404 };
+  return { ok: true, id: rows[0].id, human: parsed.human, age: parsed.age };
+}
+
+export class IdentityClaimError extends Error {}
 
 export async function claimIdentity(
   sql: Sql,

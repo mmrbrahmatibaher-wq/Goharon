@@ -17,6 +17,25 @@ export function Concierge() {
   const [draft, setDraft] = useState("");
   const [thread, setThread] = useState<{ from: "you" | "house"; text: string }[]>([]);
   const [feedback, setFeedback] = useState(false);
+  const [compact, setCompact] = useState(false);
+  const full = open && compact;
+
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 800px)");
+    const sync = () => setCompact(query.matches || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent));
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
+
+  useEffect(() => {
+    if (!full) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [full]);
 
   useEffect(() => {
     if (!open) return;
@@ -56,13 +75,17 @@ export function Concierge() {
   }
 
   return (
-    <div className="fixed bottom-5 right-4 z-[70] flex flex-col items-end gap-3 sm:right-6">
+    <div className={full ? "fixed inset-0 z-[90] flex h-[100dvh] w-full flex-col bg-white" : "fixed bottom-5 right-4 z-[70] flex flex-col items-end gap-3 sm:right-6"}>
       {open ? (
         <section
-          className="flex max-h-[min(32rem,calc(100svh-6.5rem))] w-[min(100vw-2rem,20.5rem)] flex-col overflow-hidden border border-black/10 bg-white text-ink shadow-[0_12px_40px_rgba(0,0,0,0.12)]"
+          className={
+            full
+              ? "flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-white text-ink"
+              : "flex max-h-[min(32rem,calc(100svh-6.5rem))] w-[min(100vw-2rem,20.5rem)] flex-col overflow-hidden border border-black/10 bg-white text-ink shadow-[0_12px_40px_rgba(0,0,0,0.12)]"
+          }
           aria-label="House assistance"
         >
-          <div className="flex items-center justify-between px-4 pt-4">
+          <div className={`flex items-center justify-between px-4 ${full ? "pt-[max(1rem,env(safe-area-inset-top))]" : "pt-4"}`}>
             <p className="font-display text-2xl italic leading-none">Goharon</p>
             <button type="button" className="grid size-8 place-items-center text-lg leading-none" aria-label="Close assistance" onClick={() => setOpen(false)}>
               ⌄
@@ -110,7 +133,7 @@ export function Concierge() {
               ))}
             </div>
             {thread.length ? (
-              <ul className="mt-3 max-h-28 space-y-2 overflow-y-auto text-[13px] leading-5">
+              <ul className={`mt-3 space-y-2 overflow-y-auto text-[13px] leading-5 ${full ? "" : "max-h-28"}`}>
                 {thread.map((item, index) => (
                   <li key={`${item.from}-${index}`} className={item.from === "you" ? "text-right text-neutral-600" : ""}>
                     {item.text}
@@ -120,7 +143,7 @@ export function Concierge() {
             ) : null}
           </div>
           <form
-            className="flex items-center gap-2 border-t border-black/10 px-4 py-2.5"
+            className={`flex items-center gap-2 border-t border-black/10 px-4 py-2.5 ${full ? "pb-[max(0.625rem,env(safe-area-inset-bottom))]" : ""}`}
             onSubmit={(event) => {
               event.preventDefault();
               ask(draft);
@@ -143,7 +166,7 @@ export function Concierge() {
         type="button"
         aria-label={open ? "Close assistance" : "Open assistance"}
         aria-expanded={open}
-        className="grid size-14 place-items-center rounded-full bg-[#c8102e] text-white shadow-lg"
+        className={`grid size-14 place-items-center rounded-full bg-[#c8102e] text-white shadow-lg ${full ? "hidden" : ""}`}
         onClick={() => setOpen((value) => !value)}
       >
         <svg viewBox="0 0 24 24" className="size-7" aria-hidden fill="currentColor">

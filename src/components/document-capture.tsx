@@ -48,6 +48,7 @@ export function DocumentCapture({
   token,
   onDone,
   onClose,
+  onNoCamera,
 }: {
   kind: DocumentKind;
   email: string;
@@ -55,6 +56,7 @@ export function DocumentCapture({
   token?: string;
   onDone: (id: string) => void;
   onClose?: () => void;
+  onNoCamera?: () => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -79,7 +81,8 @@ export function DocumentCapture({
       }
       stream = next;
       if (!next || !videoRef.current) {
-        setNoCamera(true);
+        if (onNoCamera) onNoCamera();
+        else setNoCamera(true);
         return;
       }
       videoRef.current.srcObject = next;

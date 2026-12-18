@@ -23,6 +23,7 @@ export const Route = createFileRoute("/api/identity/doc-link")({
           return json({ ok: false, error: "The request could not be read." }, 400);
         }
         const { completeDocLink, createDocLink } = await import("@/lib/maison/identity.server");
+        const { pageOrigin } = await import("@/lib/maison/origin.server");
         if (typeof body.token === "string" && body.token) {
           const saved = await completeDocLink(body.token, body.jpeg);
           if (!saved.ok) return json({ ok: false, error: saved.error }, saved.status);
@@ -32,7 +33,7 @@ export const Route = createFileRoute("/api/identity/doc-link")({
         if (!kind || typeof body.email !== "string") {
           return json({ ok: false, error: "Enter your email, then ask for the phone link." }, 400);
         }
-        const created = await createDocLink(body.email, kind);
+        const created = await createDocLink(body.email, kind, pageOrigin(request));
         if (!created.ok) return json({ ok: false, error: created.error }, created.status);
         return json({ ok: true, token: created.token });
       },
