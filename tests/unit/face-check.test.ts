@@ -82,20 +82,20 @@ describe("face check", () => {
   });
 
   it("accepts a stable side angle in degrees and rejects the wrong way or the same direction", () => {
-    expect(poseDirection("right", 28)).toBe("aligned");
-    expect(poseDirection("left", -32)).toBe("aligned");
-    expect(poseDirection("front", 4)).toBe("aligned");
-    expect(poseDirection("right", -20)).toBe("wrong");
-    expect(poseDirection("right", 70)).toBe("too-far");
+    expect(poseDirection("right", -28)).toBe("aligned");
+    expect(poseDirection("left", 32)).toBe("aligned");
+    expect(poseDirection("front", -4)).toBe("aligned");
+    expect(poseDirection("right", 20)).toBe("wrong");
+    expect(poseDirection("right", -70)).toBe("too-far");
     expect(poseAligned("front", 4)).toBe(true);
     expect(anglesConsistent({ right: 28, front: 4, left: -32 })).toBeNull();
     expect(anglesConsistent({ right: 80, front: 0, left: -30 })).toMatch(/clearer angle/);
     expect(anglesConsistent({ right: 30, front: 0, left: 30 })).toMatch(/same direction/);
     expect(anglesConsistent({ right: 24, front: 20, left: -24 })).toMatch(/front/);
     expect(guidePoseIndex("front", 0)).toBe(2);
-    expect(guidePoseIndex("right", 20)).toBe(1);
-    expect(guidePoseIndex("right", 4)).toBe(0);
-    expect(guidePoseIndex("left", -40)).toBe(4);
+    expect(guidePoseIndex("right", -20)).toBe(1);
+    expect(guidePoseIndex("right", -4)).toBe(0);
+    expect(guidePoseIndex("left", 40)).toBe(4);
   });
 
   it("reads yaw from the face matrix and falls back to the cheeks", () => {

@@ -92,7 +92,7 @@ function HeadGuide({ pose, direction }: { pose: number; direction: "left" | "rig
     <div className="gh-head-badge" aria-hidden="true">
       <img key={pose} className="gh-head-pose" src={src} alt="" />
       {direction !== "none" ? (
-        <span className={`gh-guide-arrow ${direction}`}>{direction === "right" ? "←" : "→"}</span>
+        <span className={`gh-guide-arrow ${direction}`}>{direction === "right" ? "→" : "←"}</span>
       ) : null}
     </div>
   );
@@ -276,7 +276,7 @@ export function FaceScan({ phoneToken = "" }: { phoneToken?: string }) {
         stableRef.current = { count: 0, since: 0 };
         let prompt = STEP_PROMPT[current];
         if (direction === "wrong") {
-          prompt = current === "right" ? "Turn the other way — to your right." : "Turn the other way — to your left.";
+          prompt = current === "right" ? "That is the wrong direction. Turn to your right." : "That is the wrong direction. Turn to your left.";
         } else if (direction === "too-far") {
           prompt = "Turn slightly back toward the camera.";
         } else if (direction === "center") {
@@ -324,7 +324,7 @@ export function FaceScan({ phoneToken = "" }: { phoneToken?: string }) {
         const optionsFor = (model: string, delegate: "GPU" | "CPU") => ({
           baseOptions: { modelAssetPath: model, delegate },
           runningMode: "VIDEO" as const,
-          numFaces: 2,
+          numFaces: 1,
           outputFacialTransformationMatrixes: true,
           outputFaceBlendshapes: false,
         });
@@ -494,12 +494,12 @@ const STYLES = `
 .gh-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);background:#111}
 .gh-face-oval{position:absolute;z-index:2;left:20%;right:20%;top:12%;bottom:12%;border:2.5px solid rgba(255,255,255,.92);border-radius:50%;box-shadow:0 0 0 999px rgba(0,0,0,.035);pointer-events:none}
 .gh-head-badge{position:absolute;z-index:4;top:3%;left:3.5%;width:clamp(104px,22vw,150px);aspect-ratio:1;border-radius:50%;background:#fff;display:grid;place-items:center;overflow:visible;box-shadow:0 2px 14px rgba(0,0,0,.08)}
-.gh-head-pose{width:86%;height:86%;object-fit:contain;animation:gh-head-in .38s cubic-bezier(.2,.8,.2,1) both}
-@keyframes gh-head-in{from{opacity:.1;transform:scale(.88) rotate(-5deg)}to{opacity:1;transform:none}}
+.gh-head-pose{width:86%;height:86%;object-fit:contain;transform-origin:50% 52%;animation:gh-head-in .52s cubic-bezier(.22,1,.36,1) both}
+@keyframes gh-head-in{0%{opacity:0;transform:translateX(10px) scale(.92) rotate(-3deg);filter:blur(2px)}55%{opacity:1;transform:translateX(-2px) scale(1.015) rotate(1deg);filter:blur(0)}100%{opacity:1;transform:none;filter:blur(0)}}
 .gh-guide-arrow{position:absolute;top:42%;font-size:32px;color:#222;line-height:1;animation:gh-arrow-move .8s ease-in-out infinite alternate}
-.gh-guide-arrow.right{left:-2px}
-.gh-guide-arrow.left{right:-2px}
-@keyframes gh-arrow-move{from{transform:translateX(0);opacity:.65}to{transform:translateX(7px);opacity:1}}
+.gh-guide-arrow.right{right:-2px}
+.gh-guide-arrow.left{left:-2px}
+@keyframes gh-arrow-move{from{transform:translateX(0);opacity:.68}to{transform:translateX(8px);opacity:1}}
 .gh-camera-overlay{position:absolute;z-index:8;inset:0;background:rgba(0,0,0,.68);color:#fff;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:12px;padding:28px}
 .gh-camera-overlay strong{font-size:clamp(19px,3vw,25px);font-weight:500}
 .gh-camera-overlay span{max-width:440px;font-size:15px;line-height:1.55}
