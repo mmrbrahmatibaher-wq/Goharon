@@ -149,37 +149,64 @@ export function trioAccepted(frames: FaceFrame[]): { ok: true; human: number; ag
   return { ok: true, human: Math.round(human * 1000) / 1000, age: Math.round(age * 10) / 10 };
 }
 
-/** Three still angles. Nose yaw is a pose guide, not a live-person or age score. */
-export const RIGHT_YAW_SIGN = -1;
-export const YAW_TARGET = 0.19;
-export const YAW_MAX = 0.62;
-export const FRONT_MAX = 0.105;
+/** Still-image pose guide. Degrees from the face matrix. Not a live-person or age score. */
+export const RIGHT_YAW_SIGN = 1;
+export const SIDE_MIN_DEG = 13;
+export const SIDE_MAX_DEG = 52;
+export const FRONT_MAX_DEG = 12;
 
 export type FacePoint = { x: number; y: number };
+export type PoseDirection = "aligned" | "wrong" | "too-far" | "turn" | "center";
 
-/** Normalized nose shift across the face. Same formula as the camera guide. */
-export function noseYaw(landmarks: readonly FacePoint[]): number | null {
-  const nose = landmarks[1];
-  const eyeA = landmarks[33];
-  const eyeB = landmarks[263];
-  const cheekA = landmarks[234];
-  const cheekB = landmarks[454];
-  if (!nose || !eyeA || !eyeB || !cheekA || !cheekB) return null;
-  const eyeMid = (eyeA.x + eyeB.x) / 2;
-  const faceWidth = Math.max(0.001, Math.abs(cheekB.x - cheekA.x));
-  return (nose.x - eyeMid) / faceWidth;
+export function yawDegreesFromMatrix(data: ArrayLike<number> | null | undefined): number | null {
+  if (!data || data.length < 16) return null;
+  const yaw = (Math.atan2(Number(data[8]), Number(data[10])) * 180) / Math.PI;
+  return Number.isFinite(yaw) ? yaw : null;
 }
 
-export function signedPoseYaw(landmarks: readonly FacePoint[]): number | null {
-  const raw = noseYaw(landmarks);
-  return raw == null ? null : raw * RIGHT_YAW_SIGN;
+export function yawDegreesFromLandmarks(landmarks: readonly FacePoint[]): number {
+  const nose = landmarks[1];
+  const cheekA = landmarks[234];
+  const cheekB = landmarks[454];
+  if (!nose || !cheekA || !cheekB) return 0;
+  const faceWidth = Math.max(0.001, Math.abs(cheekB.x - cheekA.x));
+  const cheekMid = (cheekA.x + cheekB.x) / 2;
+  return (Math.atan((((nose.x - cheekMid) / faceWidth) * 2.2)) * 180) / Math.PI;
+}
+
+export function readYawDegrees(matrix: ArrayLike<number> | null | undefined, landmarks: readonly FacePoint[]): number {
+  return yawDegreesFromMatrix(matrix) ?? yawDegreesFromLandmarks(landmarks);
+}
+
+export function poseDirection(step: Pose, yaw: number): PoseDirection {
+  const signed = yaw * RIGHT_YAW_SIGN;
+  if (step === "right") {
+    if (signed >= SIDE_MIN_DEG && signed <= SIDE_MAX_DEG) return "aligned";
+    if (signed < -SIDE_MIN_DEG) return "wrong";
+    if (signed > SIDE_MAX_DEG) return "too-far";
+    return "turn";
+  }
+  if (step === "left") {
+    if (signed <= -SIDE_MIN_DEG && signed >= -SIDE_MAX_DEG) return "aligned";
+    if (signed > SIDE_MIN_DEG) return "wrong";
+    if (signed < -SIDE_MAX_DEG) return "too-far";
+    return "turn";
+  }
+  if (Math.abs(signed) <= FRONT_MAX_DEG) return "aligned";
+  return "center";
+}
+
+/** 0 right profile, 1 right three-quarter, 2 front, 3 left three-quarter, 4 left profile. */
+export function guidePoseIndex(step: Pose, yaw: number): number {
+  const signed = yaw * RIGHT_YAW_SIGN;
+  if (step === "front") return 2;
+  if (step === "right") return signed >= SIDE_MIN_DEG ? 1 : 0;
+  if (signed > -SIDE_MIN_DEG) return 2;
+  return Math.abs(signed) < 30 ? 3 : 4;
 }
 
 export function poseAligned(step: Pose, yaw: number): boolean {
-  if (!Number.isFinite(yaw)) return false;
-  if (step === "front") return Math.abs(yaw) < FRONT_MAX;
-  if (step === "right") return yaw > YAW_TARGET && yaw < YAW_MAX;
-  return yaw < -YAW_TARGET && yaw > -YAW_MAX;
+  return poseDirection(step, yaw) === "aligned";
 }
 
 export function anglesConsistent(yaws: { right: number; front: number; left: number }): string | null {
@@ -190,7 +217,7 @@ export function anglesConsistent(yaws: { right: number; front: number; left: num
     return "The two side images appear to show the same direction. Please retake the side scans.";
   }
   if (!poseAligned("front", yaws.front)) return "The front image is not facing the camera. Please retake it.";
-  if (!poseAligned("right", yaws.right)) return "The right-side image needs a clearer three-quarter angle. Please retry.";
-  if (!poseAligned("left", yaws.left)) return "The left-side image needs a clearer three-quarter angle. Please retry.";
+  if (!poseAligned("right", yaws.right)) return "The right-side image needs a clearer angle. Please retry.";
+  if (!poseAligned("left", yaws.left)) return "The left-side image needs a clearer angle. Please retry.";
   return null;
 }

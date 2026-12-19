@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   ageFromProbabilities,
   anglesConsistent,
-  noseYaw,
+  guidePoseIndex,
   poseAligned,
+  poseDirection,
+  readYawDegrees,
   frameAccepted,
   glassesLikely,
   poseBridge,
@@ -79,26 +81,33 @@ describe("face check", () => {
     expect(ageFromProbabilities(new Float32Array(81).fill(1 / 81))).toBeNull();
   });
 
-  it("accepts a three-quarter nose yaw and rejects a full turn, the front, or the same direction", () => {
-    expect(poseAligned("right", 0.3)).toBe(true);
-    expect(poseAligned("left", -0.4)).toBe(true);
-    expect(poseAligned("front", 0.04)).toBe(true);
-    expect(poseAligned("right", 0.9)).toBe(false);
-    expect(anglesConsistent({ right: 0.3, front: 0.02, left: -0.4 })).toBeNull();
-    expect(anglesConsistent({ right: 0.9, front: 0, left: -0.3 })).toMatch(/three-quarter/);
-    expect(anglesConsistent({ right: 0.3, front: 0, left: 0.3 })).toMatch(/same direction/);
-    expect(anglesConsistent({ right: 0.3, front: 0.2, left: -0.3 })).toMatch(/front/);
+  it("accepts a stable side angle in degrees and rejects the wrong way or the same direction", () => {
+    expect(poseDirection("right", 28)).toBe("aligned");
+    expect(poseDirection("left", -32)).toBe("aligned");
+    expect(poseDirection("front", 4)).toBe("aligned");
+    expect(poseDirection("right", -20)).toBe("wrong");
+    expect(poseDirection("right", 70)).toBe("too-far");
+    expect(poseAligned("front", 4)).toBe(true);
+    expect(anglesConsistent({ right: 28, front: 4, left: -32 })).toBeNull();
+    expect(anglesConsistent({ right: 80, front: 0, left: -30 })).toMatch(/clearer angle/);
+    expect(anglesConsistent({ right: 30, front: 0, left: 30 })).toMatch(/same direction/);
+    expect(anglesConsistent({ right: 24, front: 20, left: -24 })).toMatch(/front/);
+    expect(guidePoseIndex("front", 0)).toBe(2);
+    expect(guidePoseIndex("right", 20)).toBe(1);
+    expect(guidePoseIndex("right", 4)).toBe(0);
+    expect(guidePoseIndex("left", -40)).toBe(4);
   });
 
-  it("reads nose yaw from the eye line and flips the camera sign", () => {
+  it("reads yaw from the face matrix and falls back to the cheeks", () => {
+    const matrix = new Array(16).fill(0);
+    matrix[8] = 0;
+    matrix[10] = 1;
     const marks = Array.from({ length: 468 }, () => ({ x: 0.5, y: 0.5 }));
-    marks[33] = { x: 0.4, y: 0.4 };
-    marks[263] = { x: 0.6, y: 0.4 };
+    expect(readYawDegrees(matrix, marks)).toBeCloseTo(0, 5);
     marks[234] = { x: 0.2, y: 0.5 };
     marks[454] = { x: 0.8, y: 0.5 };
     marks[1] = { x: 0.62, y: 0.55 };
-    expect(noseYaw(marks)).toBeCloseTo(0.2, 5);
-    expect(poseAligned("right", -0.2 * -1)).toBe(true);
+    expect(readYawDegrees(null, marks)).not.toBe(0);
   });
   it("flags a dark edged eye line as glasses and leaves a bare face", () => {
     expect(glassesLikely({ eye: 40, brow: 140, edge: 30 })).toBe(true);

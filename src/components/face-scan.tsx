@@ -1,24 +1,33 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { POSE_ORDER, poseAligned, signedPoseYaw, type Pose } from "@/lib/maison/face-check";
+import {
+  POSE_ORDER,
+  RIGHT_YAW_SIGN,
+  guidePoseIndex,
+  poseDirection,
+  readYawDegrees,
+  type Pose,
+} from "@/lib/maison/face-check";
 import { previewPathPrefix } from "@/lib/preview-path-prefix";
 
 const VISION_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/vision_bundle.mjs";
 const VISION_WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/wasm";
 const FACE_KEY = "goharon.face.result";
 const MUTE_KEY = "goharon.face.mute";
-const STABLE_MS = 1150;
-const STABLE_FRAMES = 18;
+const STABLE_MS = 900;
+const STABLE_FRAMES = 14;
 
 type Phase = "loading" | "align" | "saving" | "done" | "error";
 type Landmark = { x: number; y: number };
-type ScanResult = { faceLandmarks?: Landmark[][] };
+type Matrix = { data?: ArrayLike<number> };
+type ScanResult = { faceLandmarks?: Landmark[][]; facialTransformationMatrixes?: Matrix[] };
 type Landmarker = { detectForVideo: (video: HTMLVideoElement, timestamp: number) => ScanResult; close?: () => void };
 type Shot = { step: Pose; jpeg: string; yaw: number };
 
-const COPY: Record<Pose, { text: string; label: string }> = {
-  right: { text: "Turn your head to your right", label: "Right three-quarter" },
-  front: { text: "Look straight at the camera", label: "Front" },
-  left: { text: "Turn your head to your left", label: "Left three-quarter" },
+const STEP_LABEL: Record<Pose, string> = { right: "Right side", front: "Front", left: "Left side" };
+const STEP_PROMPT: Record<Pose, string> = {
+  right: "Turn your head slightly to your right.",
+  front: "Now look straight at the camera.",
+  left: "Turn your head slightly to your left.",
 };
 
 function housePath(path: string): string {
@@ -27,68 +36,94 @@ function housePath(path: string): string {
   return `${prefix}${path}`;
 }
 
-function brightEnough(video: HTMLVideoElement, canvas: HTMLCanvasElement): boolean {
-  canvas.width = 64;
-  canvas.height = 64;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx || video.videoWidth < 2) return false;
-  ctx.drawImage(video, 0, 0, 64, 64);
-  const data = ctx.getImageData(0, 0, 64, 64).data;
-  let sum = 0;
-  for (let i = 0; i < data.length; i += 4) sum += data[i] * 0.2126 + data[i + 1] * 0.7152 + data[i + 2] * 0.0722;
-  return sum / (data.length / 4) > 48;
+function frameIsBright(video: HTMLVideoElement, canvas: HTMLCanvasElement): boolean {
+  canvas.width = 48;
+  canvas.height = 48;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context || video.videoWidth < 2) return false;
+  context.drawImage(video, 0, 0, 48, 48);
+  const pixels = context.getImageData(0, 0, 48, 48).data;
+  let brightness = 0;
+  for (let i = 0; i < pixels.length; i += 4) {
+    brightness += pixels[i] * 0.2126 + pixels[i + 1] * 0.7152 + pixels[i + 2] * 0.0722;
+  }
+  return brightness / (pixels.length / 4) > 48;
+}
+
+function faceBox(landmarks: readonly Landmark[]) {
+  let left = 1;
+  let right = 0;
+  let top = 1;
+  let bottom = 0;
+  for (const point of landmarks) {
+    if (point.x < left) left = point.x;
+    if (point.x > right) right = point.x;
+    if (point.y < top) top = point.y;
+    if (point.y > bottom) bottom = point.y;
+  }
+  return { left, right, top, bottom };
+}
+
+function frameFits(landmarks: readonly Landmark[]) {
+  const box = faceBox(landmarks);
+  const width = box.right - box.left;
+  const height = box.bottom - box.top;
+  const centerX = (box.left + box.right) / 2;
+  const centerY = (box.top + box.bottom) / 2;
+  return {
+    centered: Math.abs(centerX - 0.5) < 0.2 && Math.abs(centerY - 0.49) < 0.24,
+    sizeOk: width > 0.17 && width < 0.83 && height > 0.2,
+  };
 }
 
 function captureFrame(video: HTMLVideoElement): string {
   const canvas = document.createElement("canvas");
   canvas.width = 960;
   canvas.height = Math.max(1, Math.round((960 * video.videoHeight) / video.videoWidth));
-  const ctx = canvas.getContext("2d", { alpha: false });
-  if (!ctx) throw new Error("Could not capture the camera frame.");
-  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  const context = canvas.getContext("2d", { alpha: false });
+  if (!context) throw new Error("Could not capture the camera frame.");
+  context.drawImage(video, 0, 0, canvas.width, canvas.height);
   return canvas.toDataURL("image/jpeg", 0.92).replace(/^data:image\/jpeg;base64,/i, "");
 }
 
-function HeadGuide({ step }: { step: Pose }) {
-  const yaw = step === "right" ? -32 : step === "left" ? 32 : 0;
+function HeadGuide({ pose, direction }: { pose: number; direction: "left" | "right" | "none" }) {
+  const src = housePath(`/face/poses/head-pose-${pose + 1}.png`);
   return (
-    <div className="gh-guide" aria-hidden="true">
-      <svg viewBox="0 0 180 190" className="gh-head-svg">
-        <g className="gh-head-turn" style={{ transform: `rotateY(${yaw}deg)` }}>
-          <path d="M90 18 C48 18 28 48 31 91 C33 125 51 146 78 153 L78 178 L116 178 L116 153 C143 140 151 111 149 77 C147 40 125 18 90 18Z" />
-          <path d="M115 73 Q135 66 139 83 Q139 99 124 102" />
-          <path d="M82 88 Q92 82 101 89" />
-          <path d="M88 121 Q101 128 113 119" />
-        </g>
-      </svg>
-      <div className="gh-direction">{step === "front" ? "↓" : step === "right" ? "←" : "→"}</div>
+    <div className="gh-head-badge" aria-hidden="true">
+      <img key={pose} className="gh-head-pose" src={src} alt="" />
+      {direction !== "none" ? (
+        <span className={`gh-guide-arrow ${direction}`}>{direction === "right" ? "←" : "→"}</span>
+      ) : null}
     </div>
   );
 }
 
 /**
  * Three still angles, then the photos are saved. The stills are not a
- * liveness test and they do not estimate age.
+ * live-person score and they do not estimate age. Glasses and hat models
+ * are not installed, so those prompts stay off instead of blocking the scan.
  */
 export function FaceScan({ phoneToken = "" }: { phoneToken?: string }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const landmarkerRef = useRef<Landmarker | null>(null);
   const rafRef = useRef(0);
-  const stableRef = useRef({ count: 0, since: 0 });
   const busyRef = useRef(false);
+  const stableRef = useRef({ count: 0, since: 0 });
   const stepRef = useRef(0);
   const shotsRef = useRef<Shot[]>([]);
   const voiceRef = useRef(true);
   const lightCanvas = useRef<HTMLCanvasElement | null>(null);
   const lastVideoTime = useRef(-1);
+  const lastMessage = useRef("");
 
   const [phase, setPhase] = useState<Phase>("loading");
   const [stepIndex, setStepIndex] = useState(0);
   const [voice, setVoice] = useState(true);
-  const [message, setMessage] = useState("Preparing camera…");
+  const [message, setMessage] = useState("Preparing your camera…");
   const [error, setError] = useState("");
   const [lowLight, setLowLight] = useState(false);
+  const [poseIcon, setPoseIcon] = useState(0);
   const [saved, setSaved] = useState(0);
   voiceRef.current = voice;
   const step = POSE_ORDER[stepIndex] ?? "right";
@@ -98,10 +133,20 @@ export function FaceScan({ phoneToken = "" }: { phoneToken?: string }) {
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = "en-US";
-    utter.rate = 0.92;
+    utter.rate = 0.94;
+    utter.pitch = 1.02;
     const match = window.speechSynthesis.getVoices().find((item) => item.lang.toLowerCase().startsWith("en"));
     if (match) utter.voice = match;
     window.speechSynthesis.speak(utter);
+  }, []);
+  const speakRef = useRef(speak);
+  speakRef.current = speak;
+
+  const announce = useCallback((text: string) => {
+    if (text === lastMessage.current) return;
+    lastMessage.current = text;
+    setMessage(text);
+    speakRef.current(text);
   }, []);
 
   const stopCamera = useCallback(() => {
@@ -117,7 +162,7 @@ export function FaceScan({ phoneToken = "" }: { phoneToken?: string }) {
   const upload = useCallback(
     async (shots: Shot[]) => {
       setPhase("saving");
-      setMessage("Three images captured. Uploading securely…");
+      setMessage("All three angles captured. Saving the photographs…");
       const frames = shots.map((shot) => ({ pose: shot.step, jpeg: shot.jpeg, yaw: shot.yaw, faces: 1 }));
       const response = await fetch(housePath(phoneToken ? "/api/identity/face-link" : "/api/identity/face"), {
         method: "POST",
@@ -126,7 +171,7 @@ export function FaceScan({ phoneToken = "" }: { phoneToken?: string }) {
         body: JSON.stringify(phoneToken ? { token: phoneToken, frames } : { frames }),
       });
       const body = (await response.json().catch(() => null)) as { ok?: boolean; id?: string; status?: string; error?: string } | null;
-      if (!response.ok || !body?.ok || !body.id) throw new Error(body?.error || "Could not upload the images. Please try again.");
+      if (!response.ok || !body?.ok || !body.id) throw new Error(body?.error || "We could not save the face angles. Please try again.");
       if (!phoneToken) {
         try {
           sessionStorage.setItem(FACE_KEY, JSON.stringify({ id: body.id, status: body.status || "review", at: Date.now() }));
@@ -154,48 +199,90 @@ export function FaceScan({ phoneToken = "" }: { phoneToken?: string }) {
     }
     lastVideoTime.current = video.currentTime;
     try {
-      const result = detector.detectForVideo(video, now);
-      const faces = result.faceLandmarks ?? [];
       const canvas = lightCanvas.current ?? document.createElement("canvas");
       lightCanvas.current = canvas;
-      const bright = brightEnough(video, canvas);
+      const bright = frameIsBright(video, canvas);
       setLowLight((prev) => (prev === !bright ? prev : !bright));
-      const current = POSE_ORDER[stepRef.current] ?? "right";
-      if (faces.length !== 1 || !bright) {
+      if (!bright) {
         stableRef.current = { count: 0, since: 0 };
-      } else {
-        const yaw = signedPoseYaw(faces[0]);
-        const aligned = yaw != null && poseAligned(current, yaw);
-        if (aligned && yaw != null) {
-          if (!stableRef.current.since) stableRef.current.since = now;
-          stableRef.current.count += 1;
-          if (stableRef.current.count >= STABLE_FRAMES && now - stableRef.current.since >= STABLE_MS && !busyRef.current) {
-            busyRef.current = true;
-            const jpeg = captureFrame(video);
-            const shot: Shot = { step: current, jpeg, yaw: Math.round(yaw * 10000) / 10000 };
-            const all = [...shotsRef.current, shot];
-            shotsRef.current = all;
-            setSaved(all.length);
-            stableRef.current = { count: 0, since: 0 };
-            if (stepRef.current < 2) {
-              const next = stepRef.current + 1;
-              stepRef.current = next;
-              setStepIndex(next);
-              setMessage(COPY[POSE_ORDER[next]].text);
-              speak(COPY[POSE_ORDER[next]].text);
-              busyRef.current = false;
-            } else {
-              setMessage("Three images captured. Uploading securely…");
-              void upload(all).catch((caught) => {
-                stopCamera();
-                setError(caught instanceof Error ? caught.message : "Could not upload the images. Please try again.");
-                setPhase("error");
-              });
-            }
-          }
-        } else {
+        announce("Move to a brighter location.");
+        rafRef.current = requestAnimationFrame((t) => loopRef.current(t));
+        return;
+      }
+      const result = detector.detectForVideo(video, now);
+      const faces = result.faceLandmarks ?? [];
+      if (faces.length !== 1) {
+        stableRef.current = { count: 0, since: 0 };
+        announce(faces.length > 1 ? "Only one person should be in the camera view." : "Position your face inside the oval.");
+        rafRef.current = requestAnimationFrame((t) => loopRef.current(t));
+        return;
+      }
+      const landmarks = faces[0];
+      const fit = frameFits(landmarks);
+      if (!fit.centered) {
+        stableRef.current = { count: 0, since: 0 };
+        announce("Move your face to the center of the oval.");
+        rafRef.current = requestAnimationFrame((t) => loopRef.current(t));
+        return;
+      }
+      if (!fit.sizeOk) {
+        stableRef.current = { count: 0, since: 0 };
+        announce("Move a little closer to the camera.");
+        rafRef.current = requestAnimationFrame((t) => loopRef.current(t));
+        return;
+      }
+      const current = POSE_ORDER[stepRef.current] ?? "right";
+      const yaw = readYawDegrees(result.facialTransformationMatrixes?.[0]?.data, landmarks);
+      const direction = poseDirection(current, yaw);
+      const icon = guidePoseIndex(current, yaw);
+      const signed = yaw * RIGHT_YAW_SIGN;
+      setPoseIcon((prev) => (prev === icon ? prev : icon));
+      if (direction === "aligned") {
+        if (!stableRef.current.since) stableRef.current.since = now;
+        stableRef.current.count += 1;
+        announce("Hold still. Capturing automatically…");
+        if (stableRef.current.count >= STABLE_FRAMES && now - stableRef.current.since >= STABLE_MS && !busyRef.current) {
+          busyRef.current = true;
+          const jpeg = captureFrame(video);
+          const shot: Shot = { step: current, jpeg, yaw: Math.round(signed * 10) / 10 };
+          const all = [...shotsRef.current.filter((item) => item.step !== current), shot];
+          shotsRef.current = all;
+          setSaved(all.length);
           stableRef.current = { count: 0, since: 0 };
+          if (stepRef.current < 2) {
+            const next = stepRef.current + 1;
+            const nextStep = POSE_ORDER[next];
+            stepRef.current = next;
+            setStepIndex(next);
+            setPoseIcon(2);
+            const note = `${STEP_LABEL[current]} captured. ${STEP_PROMPT[nextStep]}`;
+            lastMessage.current = note;
+            setMessage(note);
+            speakRef.current(note);
+            busyRef.current = false;
+          } else {
+            const note = "All three angles captured. Saving the photographs…";
+            lastMessage.current = note;
+            setMessage(note);
+            speakRef.current("All three angles captured.");
+            void upload(all).catch((caught) => {
+              stopCamera();
+              setError(caught instanceof Error ? caught.message : "We could not save the face angles. Please try again.");
+              setPhase("error");
+            });
+          }
         }
+      } else {
+        stableRef.current = { count: 0, since: 0 };
+        let prompt = STEP_PROMPT[current];
+        if (direction === "wrong") {
+          prompt = current === "right" ? "Turn the other way — to your right." : "Turn the other way — to your left.";
+        } else if (direction === "too-far") {
+          prompt = "Turn slightly back toward the camera.";
+        } else if (direction === "center") {
+          prompt = "Look straight at the camera and keep your head level.";
+        }
+        announce(prompt);
       }
     } catch {
       stableRef.current = { count: 0, since: 0 };
@@ -212,10 +299,10 @@ export function FaceScan({ phoneToken = "" }: { phoneToken?: string }) {
     let cancelled = false;
     const open = async () => {
       try {
-        if (!navigator.mediaDevices?.getUserMedia) throw new Error("NO_CAMERA");
+        if (!navigator.mediaDevices?.getUserMedia) throw new Error("CAMERA_UNAVAILABLE");
         const stream = await navigator.mediaDevices.getUserMedia({
           audio: false,
-          video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
+          video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } },
         });
         if (cancelled) {
           stream.getTracks().forEach((track) => track.stop());
@@ -223,7 +310,7 @@ export function FaceScan({ phoneToken = "" }: { phoneToken?: string }) {
         }
         streamRef.current = stream;
         const video = videoRef.current;
-        if (!video) throw new Error("NO_CAMERA");
+        if (!video) throw new Error("CAMERA_UNAVAILABLE");
         video.srcObject = stream;
         await video.play();
         const vision = (await import(/* @vite-ignore */ VISION_URL)) as {
@@ -232,13 +319,14 @@ export function FaceScan({ phoneToken = "" }: { phoneToken?: string }) {
         };
         const files = await vision.FilesetResolver.forVisionTasks(VISION_WASM);
         const localModel = new URL(housePath("/models/face_landmarker.task"), window.location.href).href;
-        const remoteModel = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+        const remoteModel =
+          "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
         const optionsFor = (model: string, delegate: "GPU" | "CPU") => ({
           baseOptions: { modelAssetPath: model, delegate },
           runningMode: "VIDEO" as const,
           numFaces: 2,
+          outputFacialTransformationMatrixes: true,
           outputFaceBlendshapes: false,
-          outputFacialTransformationMatrixes: false,
         });
         let marker: Landmarker | null = null;
         for (const model of [localModel, remoteModel]) {
@@ -262,8 +350,9 @@ export function FaceScan({ phoneToken = "" }: { phoneToken?: string }) {
         }
         landmarkerRef.current = marker;
         setPhase("align");
-        setMessage(COPY.right.text);
-        speak(COPY.right.text);
+        lastMessage.current = "Position your face inside the oval.";
+        setMessage("Position your face inside the oval.");
+        speakRef.current("Position your face inside the oval.");
         rafRef.current = requestAnimationFrame((t) => loopRef.current(t));
       } catch (caught) {
         if (cancelled) return;
@@ -271,7 +360,7 @@ export function FaceScan({ phoneToken = "" }: { phoneToken?: string }) {
         setError(
           name === "NotAllowedError"
             ? "Please allow camera access to continue."
-            : "The camera or face detection model is unavailable. Please use a device with a camera.",
+            : "The camera could not be started. Please check your camera and try again.",
         );
         setPhase("error");
       }
@@ -282,97 +371,117 @@ export function FaceScan({ phoneToken = "" }: { phoneToken?: string }) {
       stopCamera();
       window.speechSynthesis?.cancel();
     };
-  }, [speak, stopCamera]);
+  }, [stopCamera]);
 
-  const progress = phase === "done" || phase === "saving" ? 100 : (saved / 3) * 100;
+  const direction = step === "right" ? "right" : step === "left" ? "left" : "none";
+  const progress = phase === "done" || phase === "saving" ? 100 : Math.round((saved / 3) * 100);
+  const leave = () => {
+    stopCamera();
+    window.location.assign(housePath("/login?mode=up"));
+  };
 
   return (
     <main className="gh-face-page">
       <style>{STYLES}</style>
-      <header className="gh-face-top">
-        <button type="button" onClick={() => { stopCamera(); window.location.assign(housePath("/login?mode=up")); }} aria-label="Cancel">
-          ×
-        </button>
-        <span>Goharon</span>
-        <button
-          type="button"
-          className="gh-voice"
-          aria-label="Toggle voice"
-          onClick={() => {
-            setVoice((value) => {
-              const next = !value;
-              try {
-                sessionStorage.setItem(MUTE_KEY, next ? "0" : "1");
-              } catch {
-                /* ignore */
-              }
-              if (!next) window.speechSynthesis?.cancel();
-              return next;
-            });
-          }}
-        >
-          {voice ? "🔊" : "🔇"}
-        </button>
-      </header>
       <section className="gh-camera-wrap">
         <video ref={videoRef} className="gh-video" playsInline muted autoPlay />
-        <div className="gh-oval" />
-        {phase === "align" ? (
-          <div className="gh-overlay-guide">
-            <HeadGuide step={step} />
-            <strong>{COPY[step].text}</strong>
-          </div>
-        ) : null}
+        {phase === "align" ? <div className="gh-face-oval" aria-hidden="true" /> : null}
+        {phase === "align" ? <HeadGuide pose={poseIcon} direction={direction} /> : null}
         {lowLight && phase === "align" ? (
-          <div className="gh-warning">
-            <div className="gh-pulse-icon">💡</div>
-            <b>Move to a brighter location</b>
-            <span>There is not enough light for scanning.</span>
+          <div className="gh-camera-overlay">
+            <div className="gh-overlay-icon gh-lamp">💡</div>
+            <strong>Move to a brighter location</strong>
+            <span>The camera needs more light to scan your face.</span>
           </div>
         ) : null}
         {phase === "loading" || phase === "saving" ? (
-          <div className="gh-loading">
+          <div className="gh-camera-overlay">
             <div className="gh-spinner" />
-            <b>{phase === "loading" ? "Preparing camera…" : "Preparing…"}</b>
+            <strong>{phase === "loading" ? "Preparing your camera…" : "Saving the three angles…"}</strong>
+            <span>{phase === "saving" ? "Your three face angles have been captured." : "Please keep this page open."}</span>
+          </div>
+        ) : null}
+        {phase === "done" ? (
+          <div className="gh-camera-overlay gh-result-overlay">
+            <div className="gh-result-mark">✓</div>
+            <strong>Three face angles saved</strong>
+            <span>
+              {phoneToken
+                ? "Return to the computer where you are creating the account."
+                : "These photographs are not a live-person score. The house will review the images."}
+            </span>
+          </div>
+        ) : null}
+        {phase === "error" ? (
+          <div className="gh-camera-overlay">
+            <div className="gh-result-mark">!</div>
+            <strong>Camera verification could not continue</strong>
+            <span>{error}</span>
           </div>
         ) : null}
       </section>
-      <section className="gh-status">
+      <section className="gh-status-panel">
+        {phase === "loading" ? <p className="gh-main-message">Preparing your camera…</p> : null}
         {phase === "align" ? (
           <>
-            <div className="gh-count">
-              {stepIndex + 1} of 3 — {COPY[step].label}
+            <div className="gh-step-title">
+              {stepIndex + 1} of 3 — {STEP_LABEL[step]}
             </div>
-            <p>{message}</p>
-            <small>Keep your face inside the oval. Your photo will be captured automatically.</small>
+            <p className="gh-main-message">{message}</p>
+            <small>Keep your face inside the oval. The camera will capture each angle automatically.</small>
+          </>
+        ) : null}
+        {phase === "saving" ? (
+          <>
+            <div className="gh-step-title">3 of 3 — Complete</div>
+            <p className="gh-main-message">Saving the three angles…</p>
           </>
         ) : null}
         {phase === "done" ? (
           <>
-            <h3>Camera verification complete</h3>
-            <p>
-              {phoneToken
-                ? "The three angles are saved. Return to the computer where you are creating the account."
-                : "The result has been attached to your account request."}
+            <div className="gh-step-title">Angles saved</div>
+            <p className="gh-main-message">
+              {phoneToken ? "The scans are saved on this link." : "The three angles are attached to this account request."}
             </p>
-            {phoneToken ? null : (
-              <a className="gh-button" href={housePath("/login?mode=up")}>
-                RETURN
-              </a>
-            )}
           </>
         ) : null}
         {phase === "error" ? (
           <>
-            <h3>Action required</h3>
-            <p>{error}</p>
-            <button type="button" className="gh-button" onClick={() => window.location.reload()}>
-              TRY AGAIN
-            </button>
+            <div className="gh-step-title">Action required</div>
+            <p className="gh-main-message">{error}</p>
           </>
         ) : null}
-        <div className="gh-progress">
-          <i style={{ width: `${progress}%` }} />
+        <div className="gh-progress-track">
+          <span style={{ width: `${progress}%` }} />
+        </div>
+        <div className="gh-status-actions">
+          <button
+            type="button"
+            className="gh-voice-toggle"
+            onClick={() => {
+              setVoice((value) => {
+                const next = !value;
+                try {
+                  sessionStorage.setItem(MUTE_KEY, next ? "0" : "1");
+                } catch {
+                  /* ignore */
+                }
+                if (!next) window.speechSynthesis?.cancel();
+                return next;
+              });
+            }}
+          >
+            {voice ? "SOUND ON" : "SOUND OFF"}
+          </button>
+          {phase === "error" ? (
+            <button type="button" className="gh-cancel-button" onClick={() => window.location.reload()}>
+              TRY AGAIN
+            </button>
+          ) : (
+            <button type="button" className="gh-cancel-button" onClick={leave}>
+              {phase === "done" ? "CLOSE" : "CANCEL"}
+            </button>
+          )}
         </div>
       </section>
     </main>
@@ -380,40 +489,39 @@ export function FaceScan({ phoneToken = "" }: { phoneToken?: string }) {
 }
 
 const STYLES = `
-.gh-face-page{min-height:calc(100dvh - 3.5rem);background:#fff;color:#252525;font-family:inherit;display:flex;flex-direction:column}
-.gh-face-top{height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;border-bottom:1px solid #eee}
-.gh-face-top span{font-family:Georgia,serif;font-style:italic;font-size:26px}
-.gh-face-top button{border:0;background:transparent;font-size:28px;color:#222;cursor:pointer}
-.gh-face-top .gh-voice{font-size:20px}
-.gh-camera-wrap{position:relative;width:min(100%,720px);margin:0 auto;background:#111;overflow:hidden;aspect-ratio:3/4;max-height:calc(100dvh - 280px)}
-.gh-video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
-.gh-oval{position:absolute;inset:10% 18%;border:2px solid rgba(255,255,255,.9);border-radius:50%;pointer-events:none;box-shadow:0 0 0 999px rgba(0,0,0,.05)}
-.gh-overlay-guide{position:absolute;left:0;right:0;bottom:5%;display:flex;flex-direction:column;align-items:center;gap:6px;color:white;text-shadow:0 1px 5px #000;z-index:2}
-.gh-overlay-guide strong{font-size:18px}
-.gh-overlay-guide small{font-size:13px}
-.gh-guide{width:110px;height:110px;position:relative;display:grid;place-items:center}
-.gh-head-svg{width:100%;height:100%;overflow:visible}
-.gh-head-svg path{fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
-.gh-head-turn{transform-origin:90px 95px;transition:transform .65s cubic-bezier(.2,.8,.2,1)}
-.gh-direction{position:absolute;font-size:24px;top:44%;color:#fff;animation:gh-arrow 1s infinite alternate}
-@keyframes gh-arrow{to{transform:translateX(7px)}}
-.gh-warning,.gh-loading{position:absolute;inset:0;background:rgba(0,0,0,.68);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px;z-index:3}
-.gh-warning span{font-size:14px}
-.gh-pulse-icon{font-size:54px;animation:gh-light 4s infinite}
-@keyframes gh-light{0%,75%{opacity:1;filter:drop-shadow(0 0 18px #ffe58a)}76%,100%{opacity:.35;filter:none}}
-.gh-spinner{width:42px;height:42px;border:3px solid #ffffff55;border-top-color:#fff;border-radius:50%;animation:gh-spin .8s linear infinite}
+.gh-face-page{min-height:calc(100dvh - 3.5rem);background:#fff;color:#262626;display:flex;flex-direction:column;font-family:inherit}
+.gh-camera-wrap{position:relative;width:min(calc(100vw - 52px),680px);height:min(66dvh,850px);min-height:430px;margin:0 auto;background:#161616;overflow:hidden;isolation:isolate}
+.gh-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);background:#111}
+.gh-face-oval{position:absolute;z-index:2;left:20%;right:20%;top:12%;bottom:12%;border:2.5px solid rgba(255,255,255,.92);border-radius:50%;box-shadow:0 0 0 999px rgba(0,0,0,.035);pointer-events:none}
+.gh-head-badge{position:absolute;z-index:4;top:3%;left:3.5%;width:clamp(104px,22vw,150px);aspect-ratio:1;border-radius:50%;background:#fff;display:grid;place-items:center;overflow:visible;box-shadow:0 2px 14px rgba(0,0,0,.08)}
+.gh-head-pose{width:86%;height:86%;object-fit:contain;animation:gh-head-in .38s cubic-bezier(.2,.8,.2,1) both}
+@keyframes gh-head-in{from{opacity:.1;transform:scale(.88) rotate(-5deg)}to{opacity:1;transform:none}}
+.gh-guide-arrow{position:absolute;top:42%;font-size:32px;color:#222;line-height:1;animation:gh-arrow-move .8s ease-in-out infinite alternate}
+.gh-guide-arrow.right{left:-2px}
+.gh-guide-arrow.left{right:-2px}
+@keyframes gh-arrow-move{from{transform:translateX(0);opacity:.65}to{transform:translateX(7px);opacity:1}}
+.gh-camera-overlay{position:absolute;z-index:8;inset:0;background:rgba(0,0,0,.68);color:#fff;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:12px;padding:28px}
+.gh-camera-overlay strong{font-size:clamp(19px,3vw,25px);font-weight:500}
+.gh-camera-overlay span{max-width:440px;font-size:15px;line-height:1.55}
+.gh-overlay-icon{font-size:58px;line-height:1}
+.gh-lamp{animation:gh-lamp-pulse 4s infinite}
+@keyframes gh-lamp-pulse{0%,74%{opacity:1;filter:drop-shadow(0 0 22px #ffe58a)}75%,99%{opacity:.34;filter:none}100%{opacity:1;filter:drop-shadow(0 0 22px #ffe58a)}}
+.gh-spinner{width:46px;height:46px;border:3px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:gh-spin .8s linear infinite}
 @keyframes gh-spin{to{transform:rotate(360deg)}}
-.gh-status{width:min(100% - 32px,650px);margin:18px auto 28px;text-align:center}
-.gh-count{font-size:19px}
-.gh-status p{font-size:16px;line-height:1.6}
-.gh-status small{color:#777}
-.gh-status h3{font-size:22px;font-weight:500;margin:0 0 8px}
-.gh-progress{height:3px;background:#eee;margin-top:22px}
-.gh-progress i{display:block;height:100%;background:#a10f2b;transition:width .35s}
-.gh-button{display:inline-flex;margin-top:12px;padding:14px 28px;border:1px solid #222;background:white;letter-spacing:2px;color:#222;text-decoration:none;cursor:pointer}
+.gh-result-mark{width:64px;height:64px;display:grid;place-items:center;border:2px solid rgba(255,255,255,.9);border-radius:50%;font-size:38px}
+.gh-status-panel{width:min(calc(100% - 32px),650px);margin:24px auto 30px;text-align:center;display:flex;flex-direction:column;align-items:center}
+.gh-step-title{font-size:20px;font-weight:500}
+.gh-main-message{margin:14px 0 6px;font-size:clamp(17px,2.4vw,21px);line-height:1.55;color:#626262}
+.gh-status-panel small{display:block;color:#888;font-size:14px;line-height:1.5}
+.gh-progress-track{width:100%;height:3px;margin-top:22px;background:#ededed;overflow:hidden}
+.gh-progress-track span{display:block;height:100%;background:#a80f2d;transition:width .5s ease}
+.gh-status-actions{width:100%;display:flex;justify-content:center;align-items:center;gap:22px;margin-top:22px}
+.gh-cancel-button{min-width:205px;min-height:58px;background:#fff;border:1.5px solid #171717;color:#151515;font-size:16px;letter-spacing:3px;cursor:pointer}
+.gh-voice-toggle{border:0;background:transparent;color:#555;padding:12px;letter-spacing:1.5px;font-size:12px;cursor:pointer}
 @media(max-width:600px){
-  .gh-camera-wrap{width:100%;height:calc(100dvh - 250px);min-height:390px;max-height:none;aspect-ratio:auto}
-  .gh-oval{inset:8% 15%}
-  .gh-status{margin:12px auto 18px}
+  .gh-camera-wrap{width:calc(100vw - 52px);height:min(64dvh,780px);min-height:390px}
+  .gh-face-oval{left:19%;right:19%}
+  .gh-status-panel{margin:18px auto 24px}
+  .gh-cancel-button{min-width:190px;min-height:54px}
 }
 `;
