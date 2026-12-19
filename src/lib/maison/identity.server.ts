@@ -7,7 +7,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { getSql, type Sql } from "@/lib/db";
 import { emailShape } from "@/lib/maison/email-check.server";
-import { POSE_ORDER, trioAccepted, type FaceFrame, type Pose } from "@/lib/maison/face-check";
+import { POSE_ORDER, anglesConsistent, trioAccepted, type FaceFrame, type Pose } from "@/lib/maison/face-check";
 import { sendMail } from "@/lib/maison/mail/transport.server";
 import { esc } from "@/lib/maison/mail/templates";
 import { canonicalOrigin } from "@/lib/maison/origin.server";
@@ -73,6 +73,67 @@ function num(value: unknown): number {
 
 function asPose(value: unknown): Pose | null {
   return value === "right" || value === "front" || value === "left" ? value : null;
+}
+
+export async function storeAngleCapture(
+  body: unknown,
+): Promise<{ ok: true; id: string; status: "review" } | { ok: false; error: string; status: number }> {
+  if (!(await allowRate("identity:face", 40, 10 * 60 * 1000))) {
+    return { ok: false, error: "Too many face checks. Wait a few minutes.", status: 429 };
+  }
+  const parsed = readAngleSubmission(body);
+  if (!parsed.ok) return parsed;
+  await ensureIdentityStore();
+  const sql = await getSql();
+  const id = randomUUID();
+  await sql.query(
+    `insert into identity_captures
+      (id, kind, status, image_right, image_front, image_left, detail, expires_at)
+     values ($1, 'face', 'review', $2, $3, $4, $5, now() + interval '6 hours')`,
+    [
+      id,
+      parsed.images.right,
+      parsed.images.front,
+      parsed.images.left,
+      `pose stills yaw right ${parsed.yaws.right} front ${parsed.yaws.front} left ${parsed.yaws.left}; no age estimate; saved for review`,
+    ],
+  );
+  return { ok: true, id, status: "review" };
+}
+
+function readAngleSubmission(
+  body: unknown,
+):
+  | { ok: true; images: Record<Pose, string>; yaws: Record<Pose, number> }
+  | { ok: false; error: string; status: number } {
+  const framesIn =
+    body && typeof body === "object" && Array.isArray((body as { frames?: unknown }).frames)
+      ? (body as { frames: unknown[] }).frames
+      : null;
+  if (!framesIn || framesIn.length !== 3) return { ok: false, error: "Three face angles are required.", status: 400 };
+  const images: Record<Pose, string> = { right: "", front: "", left: "" };
+  const yaws: Record<Pose, number> = { right: Number.NaN, front: Number.NaN, left: Number.NaN };
+  for (let i = 0; i < 3; i += 1) {
+    const row = framesIn[i];
+    if (!row || typeof row !== "object") return { ok: false, error: "Three face angles are required.", status: 400 };
+    const pose = asPose((row as { pose?: unknown }).pose);
+    if (pose !== POSE_ORDER[i]) {
+      return { ok: false, error: "Three angles are required: right side, front, then left side.", status: 400 };
+    }
+    const faces = num((row as { faces?: unknown }).faces);
+    if (faces !== 1) return { ok: false, error: "Each scan must contain exactly one visible face.", status: 422 };
+    const jpeg = decodeJpeg((row as { jpeg?: unknown }).jpeg, 900_000);
+    if (!jpeg) return { ok: false, error: "Each scan must be a JPEG photograph.", status: 400 };
+    images[pose] = jpeg;
+    yaws[pose] = num((row as { yaw?: unknown }).yaw);
+  }
+  const hashes = new Set(Object.values(images).map((jpeg) => createHash("sha256").update(jpeg).digest("hex")));
+  if (hashes.size < 3) {
+    return { ok: false, error: "The three scans are the same picture. Turn your head for each one.", status: 400 };
+  }
+  const poseError = anglesConsistent(yaws);
+  if (poseError) return { ok: false, error: poseError, status: 422 };
+  return { ok: true, images, yaws };
 }
 
 function readFaceSubmission(
@@ -317,13 +378,13 @@ export async function pollFaceLink(
   );
   const row = rows[0];
   if (!row) return { ok: false, error: "This link has expired. Ask for a new one.", status: 404 };
-  if (row.status === "passed") {
+  if (row.status === "passed" || row.status === "review") {
     return {
       ok: true,
       ready: true,
       id: row.id,
-      human: Number(row.human_score),
-      age: Number(row.age_estimate),
+      human: row.human_score == null ? undefined : Number(row.human_score),
+      age: row.age_estimate == null ? undefined : Number(row.age_estimate),
     };
   }
   return { ok: true, ready: false };
@@ -332,31 +393,29 @@ export async function pollFaceLink(
 export async function completeFaceLink(
   token: string,
   body: unknown,
-): Promise<{ ok: true; id: string; human: number; age: number } | { ok: false; error: string; status: number }> {
+): Promise<{ ok: true; id: string; status: "review" } | { ok: false; error: string; status: number }> {
   if (!token || token.length < 20 || token.length > 200) return { ok: false, error: "This link is not valid.", status: 400 };
-  const parsed = readFaceSubmission(body);
+  const parsed = readAngleSubmission(body);
   if (!parsed.ok) return parsed;
   await ensureIdentityStore();
   const sql = await getSql();
   const rows = await sql.query<{ id: string }>(
     `update identity_captures
-        set status = 'passed', human_score = $2, age_estimate = $3,
-            image_right = $4, image_front = $5, image_left = $6,
-            detail = $7, expires_at = now() + interval '6 hours'
+        set status = 'review', human_score = null, age_estimate = null,
+            image_right = $2, image_front = $3, image_left = $4,
+            detail = $5, expires_at = now() + interval '6 hours'
       where token_hash = $1 and kind = 'face' and status = 'pending_link' and expires_at > now()
       returning id`,
     [
       hashToken(token),
-      parsed.human,
-      parsed.age,
       parsed.images.right,
       parsed.images.front,
       parsed.images.left,
-      `phone antispoof ${parsed.human} age ${parsed.age}`,
+      `phone pose stills yaw right ${parsed.yaws.right} front ${parsed.yaws.front} left ${parsed.yaws.left}; saved for review`,
     ],
   );
   if (!rows[0]) return { ok: false, error: "This link has expired or was already used.", status: 404 };
-  return { ok: true, id: rows[0].id, human: parsed.human, age: parsed.age };
+  return { ok: true, id: rows[0].id, status: "review" };
 }
 
 export class IdentityClaimError extends Error {}
@@ -399,20 +458,25 @@ export async function claimIdentity(
     const rows = await sql.query<{ id: string; human_score: unknown; age_estimate: unknown; status: string }>(
       `update identity_captures
           set user_id = $2
-        where id = $1 and kind = 'face' and status = 'passed' and user_id is null
+        where id = $1 and kind = 'face' and status in ('passed', 'review') and user_id is null
           and created_at > now() - interval '6 hours'
         returning id, human_score, age_estimate, status`,
       [faceId, userId],
     );
     const row = rows[0];
     if (!row) throw new IdentityClaimError("The face check was not found or was already used. Run it again.");
-    faceHuman = Number(row.human_score);
-    faceAge = Number(row.age_estimate);
-    if (!Number.isFinite(faceHuman) || faceHuman < 0.85 || !Number.isFinite(faceAge) || faceAge < 18) {
-      throw new IdentityClaimError("The face check was not accepted.");
+    if (row.status === "review") {
+      faceStatus = "review";
+      boundFace = row.id;
+    } else {
+      faceHuman = Number(row.human_score);
+      faceAge = Number(row.age_estimate);
+      if (!Number.isFinite(faceHuman) || faceHuman < 0.85 || !Number.isFinite(faceAge) || faceAge < 18) {
+        throw new IdentityClaimError("The face check was not accepted.");
+      }
+      faceStatus = "passed";
+      boundFace = row.id;
     }
-    faceStatus = "passed";
-    boundFace = row.id;
   }
 
   let boundDoc: string | null = null;

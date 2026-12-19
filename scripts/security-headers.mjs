@@ -25,7 +25,7 @@ export function securityHeaders(env = process.env, nonce) {
     "media-src 'self' blob:",
     // Maison films on lot pages. Parent page only frames YouTube; the player stays on youtube-nocookie.
     `frame-src https://www.youtube-nocookie.com https://www.youtube.com https://challenges.cloudflare.com https://www.google.com`,
-    "connect-src 'self' https://challenges.cloudflare.com https://www.google.com https://www.gstatic.com https://cdn.jsdelivr.net",
+    "connect-src 'self' https://challenges.cloudflare.com https://www.google.com https://www.gstatic.com https://cdn.jsdelivr.net https://storage.googleapis.com",
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",

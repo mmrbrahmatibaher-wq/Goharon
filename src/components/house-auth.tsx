@@ -221,8 +221,10 @@ export function HouseAuthForm({
           if (draft.password) setPassword(draft.password);
         }
       }
-      const face = JSON.parse(sessionStorage.getItem(FACE_KEY) || "null") as { id?: string; human?: number; age?: number } | null;
-      if (face?.id && typeof face.human === "number" && face.human >= 0.85 && typeof face.age === "number" && face.age >= 18) {
+      const face = JSON.parse(sessionStorage.getItem(FACE_KEY) || "null") as { id?: string; status?: string; human?: number; age?: number } | null;
+      if (face?.id && face.status === "review") {
+        setFaceCaptureId(face.id);
+      } else if (face?.id && typeof face.human === "number" && face.human >= 0.85 && typeof face.age === "number" && face.age >= 18) {
         setFaceCaptureId(face.id);
         setFaceHuman(face.human);
         setFaceAge(face.age);
@@ -317,7 +319,16 @@ export function HouseAuthForm({
             setFaceHuman(typeof body.human === "number" ? body.human : null);
             setFaceAge(typeof body.age === "number" ? body.age : null);
             try {
-              sessionStorage.setItem(FACE_KEY, JSON.stringify({ id: body.id, human: body.human, age: body.age, at: Date.now() }));
+              sessionStorage.setItem(
+                FACE_KEY,
+                JSON.stringify({
+                  id: body.id,
+                  status: typeof body.human === "number" ? "passed" : "review",
+                  human: body.human,
+                  age: body.age,
+                  at: Date.now(),
+                }),
+              );
             } catch {
               /* storage blocked */
             }
@@ -801,8 +812,10 @@ export function HouseAuthForm({
                     <p className="mt-6 text-[11px] uppercase tracking-[0.14em] text-neutral-500">Face check*</p>
                     <p className="mt-2 text-sm leading-6 text-neutral-600">
                       {faceCaptureId
-                        ? `Accepted. About ${Math.round(faceAge ?? 0)} years, ${Math.round((faceHuman ?? 0) * 100)}% live person. The scans stay on this request.`
-                        : "Opens a separate page. Three scans: right profile, then front, then left profile. Accepted only above 85% live person and about 18 or older, then you return here."}
+                        ? faceAge == null
+                          ? "Three face angles are saved. The camera does not guess an age, and this is not a live-person score."
+                          : `Accepted. About ${Math.round(faceAge ?? 0)} years, ${Math.round((faceHuman ?? 0) * 100)}% live person. The scans stay on this request.`
+                        : "Three scans — right side, front, then left side. The photographs do not decide whether you are live."}
                     </p>
                     <button
                       type="button"

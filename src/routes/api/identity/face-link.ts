@@ -21,7 +21,7 @@ export const Route = createFileRoute("/api/identity/face-link")({
         const { json, sameSiteOk } = await import("@/lib/maison/route-guard.server");
         if (!sameSiteOk(request)) return json({ ok: false, error: "Cross-site upload blocked." }, 403);
         const declared = Number(request.headers.get("content-length") ?? "0");
-        if (declared && declared > 1_600_000) return json({ ok: false, error: "The scans are too large." }, 413);
+        if (declared && declared > 8_000_000) return json({ ok: false, error: "The scans are too large." }, 413);
         let body: { email?: unknown; token?: unknown; frames?: unknown };
         try {
           body = (await request.json()) as typeof body;
@@ -33,7 +33,7 @@ export const Route = createFileRoute("/api/identity/face-link")({
         if (typeof body.token === "string" && body.token) {
           const saved = await completeFaceLink(body.token, body);
           if (!saved.ok) return json({ ok: false, error: saved.error }, saved.status);
-          return json({ ok: true, id: saved.id, human: saved.human, age: saved.age });
+          return json({ ok: true, id: saved.id, status: saved.status });
         }
         if (typeof body.email !== "string") return json({ ok: false, error: "Enter the email you will use to sign in." }, 400);
         const created = await createFaceLink(body.email, pageOrigin(request));
