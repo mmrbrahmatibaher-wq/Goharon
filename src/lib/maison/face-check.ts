@@ -150,7 +150,7 @@ export function trioAccepted(frames: FaceFrame[]): { ok: true; human: number; ag
 }
 
 /** Still-image pose guide. Degrees from the face matrix. Not a live-person or age score. */
-export const RIGHT_YAW_SIGN = 1;
+export const RIGHT_YAW_SIGN = -1;
 export const SIDE_MIN_DEG = 13;
 export const SIDE_MAX_DEG = 52;
 export const FRONT_MAX_DEG = 12;
@@ -178,8 +178,9 @@ export function readYawDegrees(matrix: ArrayLike<number> | null | undefined, lan
   return yawDegreesFromMatrix(matrix) ?? yawDegreesFromLandmarks(landmarks);
 }
 
-export function poseDirection(step: Pose, yaw: number): PoseDirection {
-  const signed = yaw * RIGHT_YAW_SIGN;
+/** Subject-relative degrees: positive means the person turned to their right. */
+export function signedPoseDirection(step: Pose, signed: number): PoseDirection {
+  if (!Number.isFinite(signed)) return "turn";
   if (step === "right") {
     if (signed >= SIDE_MIN_DEG && signed <= SIDE_MAX_DEG) return "aligned";
     if (signed < -SIDE_MIN_DEG) return "wrong";
@@ -196,6 +197,10 @@ export function poseDirection(step: Pose, yaw: number): PoseDirection {
   return "center";
 }
 
+export function poseDirection(step: Pose, yaw: number): PoseDirection {
+  return signedPoseDirection(step, yaw * RIGHT_YAW_SIGN);
+}
+
 /** 0 right profile, 1 right three-quarter, 2 front, 3 left three-quarter, 4 left profile. */
 export function guidePoseIndex(step: Pose, yaw: number): number {
   const signed = yaw * RIGHT_YAW_SIGN;
@@ -205,8 +210,8 @@ export function guidePoseIndex(step: Pose, yaw: number): number {
   return Math.abs(signed) < 30 ? 3 : 4;
 }
 
-export function poseAligned(step: Pose, yaw: number): boolean {
-  return poseDirection(step, yaw) === "aligned";
+export function poseAligned(step: Pose, signed: number): boolean {
+  return signedPoseDirection(step, signed) === "aligned";
 }
 
 export function anglesConsistent(yaws: { right: number; front: number; left: number }): string | null {
