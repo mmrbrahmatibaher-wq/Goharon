@@ -1,5 +1,5 @@
-/** Google reCAPTCHA v2. The secret stays on the server and is never sent to the browser. */
-const HOUSE_RECAPTCHA_SECRET = "6LdrZ0guAAAAAOnjjsGk-dZBF27Bt4vLAvD_GMkA";
+/** Google reCAPTCHA v2 for https://goharon.grok.me. Server only. Never imported by the browser. */
+const HOUSE_RECAPTCHA_SECRET = "6LdrZOguAAAAAOnjjsGk-dZBF27Bt4vLAvD_GMkA";
 const SECRET = process.env.RECAPTCHA_SECRET_KEY?.trim() || HOUSE_RECAPTCHA_SECRET;
 
 export async function verifyTurnstile(token: string | null, _remoteIp?: string | null): Promise<boolean> {
