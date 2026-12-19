@@ -1,5 +1,6 @@
 /** Google reCAPTCHA v2. The secret stays on the server and is never sent to the browser. */
-const SECRET = process.env.RECAPTCHA_SECRET_KEY?.trim() || "";
+const HOUSE_RECAPTCHA_SECRET = "6LdrZ0guAAAAAOnjjsGk-dZBF27Bt4vLAvD_GMkA";
+const SECRET = process.env.RECAPTCHA_SECRET_KEY?.trim() || HOUSE_RECAPTCHA_SECRET;
 
 export async function verifyTurnstile(token: string | null, _remoteIp?: string | null): Promise<boolean> {
   if (!SECRET || !token || token.length < 20 || token.length > 4096) return false;
