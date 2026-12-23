@@ -184,14 +184,14 @@ export async function awardNamedBuyer(): Promise<"awarded" | "already" | "missin
   });
 }
 
-/** Put the piece that was awarded to the named account back on the floor for one minute. */
+/** Put the piece that was awarded to the named account back on the floor for six minutes. */
 export async function restoreNamedAwardLive(): Promise<void> {
-  const flag = globalThis as { __goharonAwardOneMinute__?: "done" | "empty" };
-  if (flag.__goharonAwardOneMinute__ === "done") return;
+  const flag = globalThis as { __goharonAwardSixMinutes__?: "done" | "empty" };
+  if (flag.__goharonAwardSixMinutes__ === "done") return;
   try {
     const result = await withTransaction(async (tx) => {
       const seen = await tx.query<{ id: string }>(
-        `select id from audit_log where action = 'lot.return-one-minute' limit 1`,
+        `select id from audit_log where action = 'lot.return-six-minutes' limit 1`,
       );
       if (seen[0]) return "done" as const;
 
@@ -206,16 +206,19 @@ export async function restoreNamedAwardLive(): Promise<void> {
       const seeds = await tx.query<{ lot_id: string; user_id: string }>(
         `select lot_id, user_id from sale_results where id = $1
          union
-         select lot_id, user_id from bids where id = $2 or idempotency_key = 'award-rahmati'`,
+         select lot_id, user_id from bids where id = $2 or idempotency_key = 'award-rahmati'
+         union
+         select target, actor_id from audit_log
+          where action = 'lot.return-one-minute'
+            and target is not null
+            and exists (select 1 from lots where lots.id = audit_log.target)
+         union
+         select (regexp_match(detail, 'lot ([A-Za-z0-9-]+)'))[1], actor_id
+           from audit_log
+          where action = 'sale.award'
+            and detail ~ 'lot [A-Za-z0-9-]+'`,
         [AWARD_SALE_ID, AWARD_BID_ID],
       );
-      if (userIds.length) {
-        const extra = await tx.query<{ lot_id: string; user_id: string }>(
-          `select lot_id, user_id from sale_results where user_id = any($1::text[])`,
-          [userIds],
-        );
-        seeds.push(...extra);
-      }
       if (!seeds.length) return "empty" as const;
 
       const bag = new Set<string>();
@@ -276,7 +279,7 @@ export async function restoreNamedAwardLive(): Promise<void> {
              archived_at = null,
              status = 'published',
              starts_at = least(starts_at, now()),
-             ends_at = now() + interval '1 minute',
+             ends_at = now() + interval '6 minutes',
              snipe_extensions = 0
            where id = any($1::text[])`,
           [tips],
@@ -288,13 +291,13 @@ export async function restoreNamedAwardLive(): Promise<void> {
       }
       await tx.query(
         `insert into audit_log (id, actor_id, action, target, detail)
-         values ($1, $2, 'lot.return-one-minute', $3, $4)`,
-        [crypto.randomUUID(), actor, tips[0], `Returned ${tips.length} piece(s) to the floor for 1 minute.`],
+         values ($1, $2, 'lot.return-six-minutes', $3, $4)`,
+        [crypto.randomUUID(), actor, tips[0], `Returned ${tips.length} piece(s) to the floor for 6 minutes.`],
       );
       return "returned" as const;
     });
-    if (result === "done" || result === "returned") flag.__goharonAwardOneMinute__ = "done";
-    if (result === "returned") console.log("[house] named award is back on the floor for 1 minute");
+    if (result === "done" || result === "returned") flag.__goharonAwardSixMinutes__ = "done";
+    if (result === "returned") console.log("[house] named award is back on the floor for 6 minutes");
   } catch (err) {
     console.error("[house] return to floor skipped", err instanceof Error ? err.message : "unknown");
   }
